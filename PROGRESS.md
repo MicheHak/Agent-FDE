@@ -76,6 +76,7 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 
 - Étapes 10 à 12 : en attente de clé (`ANTHROPIC_API_KEY` absente). Aucune vérification réelle exécutée ; elles restent non cochées dans le tableau ci-dessus.
 - Étape 11 : en attente de clé. Aucune évaluation d'entretien exécutée ; la partie réalisable sans clé est reportée à l'étape 13.
+- Étape 12 : en attente de clé. Aucune évaluation de dossier exécutée ; la partie réalisable sans clé (`evals/run_dossier_evals.py`) est reportée à l'étape 13.
 
 ## Réglages des prompts
 

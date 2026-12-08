@@ -21,3 +21,4 @@
 - **[E9]** NON cochée : fichiers Docker/CI/sauvegarde + test_deploy livrés, 214/214, ruff propre. Vérifier bloqué (docker.sock refusé, voir BUGS). Si `docker ps` échoue encore : passer à E10.
 - **[E10]** En attente de clé : aucun appel réel, noté dans PROGRESS racine (tableau non coché). Case cochée selon SPEC critère 1. E9 toujours bloquée (docker.sock refusé) — tests : 214/214 verts, ruff propre.
 - **[E11]** En attente de clé : aucune évaluation exécutée, part sans clé reportée à E13. Case cochée (consigne TODO). E9 toujours bloquée (docker.sock refusé) — tests : 214/214 verts, ruff propre.
+- **[E12]** En attente de clé : aucune évaluation exécutée, part sans clé reportée à E13. Case cochée (consigne TODO). E9 toujours bloquée (docker.sock refusé) — tests : 214/214 verts, ruff propre.
