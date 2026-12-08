@@ -68,3 +68,7 @@
 
 - **[E10] bloquée** (2026-12-08) : smoke_real 3/3 en échec sur « au plus 2 questions » (prompt, réglable seulement en E11/E12). Prochain tour : ne pas rejouer E10 tel quel ; faire E11, puis rejouer `scripts/smoke_real.py` et cocher E10.
 - **[E11/E12]** `evals/run_interview_evals.py` et `run_dossier_evals.py` n'écrivent pas le fichier `evals/reports/<nom>-<horodatage>.tokens` exigé : à ajouter AVANT tout lancement réel, sinon le plafond cumulé ne les compte pas.
+
+- [ ] **Review the rescue commit `82941ff`** (turn 2): committed by the
+      loop, tests green but task not reviewed — check against the evidence
+      that the work is really finished.
