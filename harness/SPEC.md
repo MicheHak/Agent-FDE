@@ -19,7 +19,7 @@ Le travail se fait en 14 tâches `E0` à `E13`, une par étape du plan, dans l'o
 
 1. Toutes les cases de `TODO.md` sont cochées (E10 à E12 le sont aussi quand elles sont « en attente de clé », la consigne étant notée dans `PROGRESS.md`).
 2. `TEST_CMD` passe : `.venv/bin/python -m pytest -m "not e2e" -q` et `.venv/bin/ruff check .` sortent en 0.
-3. Le nombre de tests est **strictement supérieur** au départ (mesuré au lancement : à mesurer (`./harness/loop.sh --check`)) et ne baisse jamais.
+3. Le nombre de tests est **strictement supérieur** au départ (mesuré au lancement : 0) et ne baisse jamais.
 4. Couverture de `backend/` d'au moins 80 % (`pytest --cov --cov-fail-under=80`, activé à l'étape 7 comme le prévoit le plan).
 5. `docker compose up -d --build` démarre l'application (healthcheck `healthy`), `GET /api/health` répond `{"status":"ok",...}` (étape 9).
 6. Aucun test n'appelle la vraie API Anthropic ; aucun secret dans le dépôt, l'image ou les logs.
