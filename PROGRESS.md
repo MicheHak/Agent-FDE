@@ -11,7 +11,7 @@
 | 4 | Client LLM et faux client | [x] | 2026-12-08 | `etape-04` |
 | 5 | Moteur Découverte | [x] | 2026-12-08 | `etape-05` |
 | 6 | Moteur Construction | [x] | 2026-12-08 | `etape-06` |
-| 7 | API REST et SSE | [ ] | | |
+| 7 | API REST et SSE | [x] | 2026-12-08 | `etape-07` |
 | 8 | Front web | [ ] | | |
 | 9 | Docker, CI, sauvegarde | [ ] | | |
 | 10 | Essai réel (clé API) | [ ] | | |
@@ -29,7 +29,7 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 
 - `pyproject.toml` : `ruff` exclut `harness/` et `specs/`, qui ne font pas partie du produit.
 - `Makefile` : ajoute `.venv/bin` au `PATH`.
-- À faire à l'étape 7 : remonter `--cov-fail-under` de 0 à 80 dans le `Makefile`.
+- Étape 7 : `--cov-fail-under` remonté à 80 dans le `Makefile`.
 - `new_session()` ne persiste pas : l'appelant appelle `save()`. Une session illisible est ignorée (log `storage.unreadable`) ; `out_dir()` lève `ValueError` sur un identifiant invalide.
 - `config.py` : un entier invalide est mémorisé dans `invalid_vars`, journalisé en `WARNING` par `setup_logging()` (les logs ne sont pas encore configurés à l'import).
 - `pyproject.toml` : `src = ["backend"]` pour que `ruff` classe `app` en paquet local.
@@ -49,6 +49,10 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - `build.start` lève `build.BuildConflict` si une construction est en cours (409 à brancher à l'étape 7).
 - La phase ne passe à `building` qu'au démarrage de `run_build` : en file d'attente, une reprise ou une modification garde `error` ou `done`. À traiter à l'étape 7 (vue renvoyée en 202).
 - Les échecs par budget ou nombre de tours sont journalisés en `build.error` (`error` = `token_budget` ou `max_turns`).
+- API : `create_app()` porte l'état en mémoire (verrous, tours, échecs de connexion) ; `/docs` et `/openapi.json` sont désactivés ; un corps de requête invalide donne 400 (et non 422).
+- Une reprise ou une modification passe la session en `building` dès la réponse 202, même en file d'attente. La demande de modification n'entre dans `chat_log` qu'au démarrage de la tâche : un redémarrage pendant l'attente la perd.
+- La suppression annule aussi le tour d'entretien en cours, pour qu'il ne recrée pas le dossier.
+- Mode démo jusqu'à l'étape 8 : `FakeClient` sans script (`DemoClient` pas encore écrit) ; l'API démarre sans appel réel, mais un message répond par une erreur.
 
 ## Écarts aux specs
 

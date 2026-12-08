@@ -16,3 +16,4 @@
 - **[E4]** llm.py, prompts.py, FakeClient — tests : 144/144 verts, ruff check et format propres. on_text synchrone ; DemoClient pas encore écrit.
 - **[E5]** discovery.py, build.py (start/cancel vides pour E6) — tests : 173/173 verts, ruff check et format propres. Verrou par session laissé à E7 ; champ de log project_level.
 - **[E6]** build.py complet ; cancel et reopen asynchrones — tests : 187/187 verts, ruff check et format propres. E7 : en file d'attente, phase encore done/error (voir PROGRESS racine).
+- **[E7]** main.py (REST, SSE, zip, lifespan), tests API/SSE, couverture min 80 — tests : 206/206 verts, couverture 99 %, ruff propre ; health/config vérifiés au curl. Démo sans DemoClient jusqu'à E8.

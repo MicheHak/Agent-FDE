@@ -15,9 +15,8 @@ demo:
 lint:
 	ruff check . && ruff format --check .
 
-# À remonter à 80 à l'étape 7.
 test:
-	pytest -m "not e2e" --cov --cov-fail-under=0
+	pytest -m "not e2e" --cov --cov-fail-under=80
 
 test-e2e:
 	pytest -m e2e

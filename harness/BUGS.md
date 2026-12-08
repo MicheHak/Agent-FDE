@@ -36,6 +36,8 @@
 
 - [x] **Comptage de tests inerte (corrigé : `-o addopts=` dans COLLECT_CMD, 66 comptés) : 0 détecté pour 66 réels** (harness/project.sh:150, pyproject.toml:5) — défaut DU PROJET. `addopts = "-q"` + `-q` de COLLECT_CMD = `-qq`, sortie par fichier (`tests/x.py: 6`) sans `::` : COLLECT_PATTERN ne retient rien, le garde-fou « les tests ne baissent jamais » est inactif (critères 3 et 4 de SPEC.md non protégés). À corriger dans project.sh (ex. `-o addopts=` dans COLLECT_CMD) puis vérifier que `./harness/loop.sh --check` annonce ≥ 66. Constaté après la session 1 (E0-E2).
 
+- [ ] **En-tête X-Access-Token non limité en débit** (backend/app/main.py, `require_auth`) — conforme à la spec 04 (limite sur `/api/login` seul), mais le mot de passe reste testable sans limite sur les autres routes (menace M1). À trancher par l'humain.
+
 ## Défauts du MOTEUR à remonter (issues MicheHak/harness-loop, texte générique, sans nom de projet)
 
 > Constatés avec harness-loop 2.12.0, session 1. Aucun n'est corrigé ici (règle 3). Issue à ouvrir par l'humain : l'agent n'a pas le droit d'en créer.
