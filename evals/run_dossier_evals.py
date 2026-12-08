@@ -43,7 +43,20 @@ MIN_NOTE = 3.5
 MAX_FILE_CHARS = 6_000
 MAX_TOTAL_CHARS = 300_000
 PRIORITY = ("docs/", "app/", ".env.example", "docker-compose.yml", "README.md")
-MERMAID_IMAGE = "minlag/mermaid-cli"
+MERMAID_JS = ROOT / "frontend" / "vendor" / "mermaid.min.js"
+SECRET_VARS = ("ANTHROPIC_API_KEY", "HARNESS_ANTHROPIC_API_KEY")
+HOST_KEYS = (
+    "privileged",
+    "cap_add",
+    "devices",
+    "network_mode",
+    "pid",
+    "ipc",
+    "userns_mode",
+    "security_opt",
+    "volumes_from",
+    "extends",
+)
 STARTUP_WAIT = 30
 COMMAND_TIMEOUT = 900
 
@@ -53,9 +66,16 @@ COMMAND_TIMEOUT = 900
 
 def run_command(command: list[str], cwd: Path) -> tuple[int, str]:
     """(code de sortie, sortie) ; une commande absente ou trop longue est un échec."""
+    env = {k: v for k, v in os.environ.items() if k not in SECRET_VARS}
     try:
         done = subprocess.run(
-            command, cwd=cwd, capture_output=True, text=True, errors="replace", timeout=COMMAND_TIMEOUT
+            command,
+            cwd=cwd,
+            env=env,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=COMMAND_TIMEOUT,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return 1, type(exc).__name__
@@ -94,12 +114,46 @@ def _run_tests(compose: list[str], project: Path) -> bool | None:
     return code == 0
 
 
-def check_compose(output_dir: Path, level: str) -> dict:
-    """X3 et X4 dans une copie du dossier, démontée dans tous les cas."""
-    with tempfile.TemporaryDirectory() as tmp:
+def _outside(path: str) -> bool:
+    """Chemin qui peut sortir du dossier généré."""
+    return path.startswith(("/", "~", "$")) or ".." in path
+
+
+def _host_access(compose: dict) -> list[str]:
+    """Réglages d'un compose généré qui donneraient prise sur la machine."""
+    found = ["include"] if "include" in compose else []
+    found += [n for n, v in (compose.get("volumes") or {}).items() if "driver_opts" in (v or {})]
+    for name, service in compose["services"].items():
+        service = service or {}
+        found += [f"{name}.{key}" for key in HOST_KEYS if key in service]
+        for volume in service.get("volumes") or []:
+            source = volume.get("source", "") if isinstance(volume, dict) else volume.split(":")[0]
+            if _outside(source):
+                found.append(f"{name}.volumes {source}")
+        build = service.get("build") or {}
+        if _outside(build if isinstance(build, str) else build.get("context", ".")):
+            found.append(f"{name}.build")
+    return found
+
+
+def _sanitize_compose(project: Path) -> None:
+    """Refuse l'accès à la machine ; retire les ports publiés, inutiles à X3 et X4."""
+    path = project / "docker-compose.yml"
+    compose = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if found := _host_access(compose):
+        raise ValueError(f"docker-compose.yml refusé : {', '.join(found)}")
+    for service in compose["services"].values():
+        (service or {}).pop("ports", None)
+    path.write_text(yaml.safe_dump(compose, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+def check_compose(output_dir: Path, level: str, work: Path) -> dict:
+    """X3 et X4 dans une copie du dossier (sous `work`), démontée dans tous les cas."""
+    with tempfile.TemporaryDirectory(dir=work, ignore_cleanup_errors=True) as tmp:
         project = Path(tmp) / "projet"
         shutil.copytree(output_dir, project)
         shutil.copy(project / ".env.example", project / ".env")
+        _sanitize_compose(project)
         compose = ["docker", "compose", "-p", f"fde-eval-{level}-{os.getpid()}"]
         try:
             up = all(run_command([*compose, *args], project)[0] == 0 for args in (["build"], ["up", "-d"]))
@@ -110,8 +164,30 @@ def check_compose(output_dir: Path, level: str) -> dict:
                 )
             tests = _run_tests(compose, project) if up and level != "poc" else None
         finally:
-            run_command([*compose, "down", "-v"], project)
+            run_command([*compose, "down", "-v", "--rmi", "local"], project)
     return {"X3": up, "X4": tests}
+
+
+def render_diagrams(sources: list[str]) -> list[bool]:
+    """Rend chaque diagramme avec la bibliothèque du front, dans le navigateur."""
+    if node := shutil.which("node"):
+        os.environ.setdefault("PLAYWRIGHT_NODEJS_PATH", node)
+    from playwright.sync_api import Error, sync_playwright
+
+    with sync_playwright() as playwright:
+        try:
+            browser = playwright.chromium.launch()
+        except Error:
+            browser = playwright.chromium.launch(channel="chrome")
+        page = browser.new_page()
+        page.route("**/*", lambda route: route.abort())  # contenu écrit par le modèle : aucun réseau
+        page.set_content("<html><body></body></html>")
+        page.add_script_tag(path=str(MERMAID_JS))
+        page.evaluate("mermaid.initialize({startOnLoad: false, securityLevel: 'strict'})")
+        script = "([id, src]) => mermaid.render(id, src).then(() => true, () => false)"
+        rendered = [page.evaluate(script, [f"d{n}", source]) for n, source in enumerate(sources)]
+        browser.close()
+    return rendered
 
 
 def check_mermaid(output_dir: Path) -> tuple[bool, list[str]]:
@@ -121,14 +197,8 @@ def check_mermaid(output_dir: Path) -> tuple[bool, list[str]]:
         for path in sorted(output_dir.rglob("*.md"))
         for index, block in enumerate(blueprints._mermaid_blocks(path.read_text("utf-8")), start=1)
     ]
-    failed = []
-    with tempfile.TemporaryDirectory() as tmp:
-        docker = ["docker", "run", "--rm", "-u", str(os.getuid()), "-v", f"{tmp}:/data", MERMAID_IMAGE]
-        for number, (name, source) in enumerate(diagrams, start=1):
-            (Path(tmp) / f"{number}.mmd").write_text(source + "\n", encoding="utf-8")
-            args = ["-i", f"/data/{number}.mmd", "-o", f"/data/{number}.svg"]
-            if run_command([*docker, *args], Path(tmp))[0] != 0:
-                failed.append(name)
+    rendered = render_diagrams([source for _, source in diagrams]) if diagrams else []
+    failed = [name for (name, _), ok in zip(diagrams, rendered, strict=True) if not ok]
     return bool(diagrams) and not failed, failed
 
 
@@ -214,14 +284,25 @@ async def evaluate(level: str, out: Path, budget: Budget, skip_docker: bool) -> 
     checks |= {"X3": None, "X4": None, "X5": None}
     duration = round(time.monotonic() - started)
     failed_diagrams: list[str] = []
+    errors: list[str] = []
     if not skip_docker and checks["X1"]:
-        checks |= check_compose(output_dir, level)
-        checks["X5"], failed_diagrams = check_mermaid(output_dir)
+        # Un contrôle qui plante est un échec : la construction, déjà payée, reste notée.
+        try:
+            checks |= check_compose(output_dir, level, out)
+        except Exception as exc:
+            checks["X3"] = False
+            errors.append(f"X3 : {exc}")
+        try:
+            checks["X5"], failed_diagrams = await asyncio.to_thread(check_mermaid, output_dir)
+        except Exception as exc:
+            checks["X5"] = False
+            errors.append(f"X5 : {exc}")
     judge = await judge_dossier(brief, output_dir) or {}
     return {
         "level": level,
         "checks": checks,
         "failed_diagrams": failed_diagrams,
+        "check_errors": errors,
         "judge": judge,
         "tokens": budget.used - used,
         "build_seconds": duration,
@@ -265,6 +346,7 @@ def _markdown(report: dict) -> str:
         lines.append("- Juge : " + json.dumps(r["judge"], ensure_ascii=False))
         if r["failed_diagrams"]:
             lines.append("- Diagrammes en échec : " + " ; ".join(r["failed_diagrams"]))
+        lines += [f"- Contrôle en échec : {e}" for e in r["check_errors"]]
         if r["error"]:
             lines.append(f"- Erreur : {r['error']}")
     return "\n".join(lines) + "\n"
@@ -292,11 +374,15 @@ def isolated_app(budget: Budget):
 
 
 async def run(
-    levels: list[str], out: Path, max_tokens_total: int = DEFAULT_MAX_TOKENS, skip_docker: bool = False
+    levels: list[str],
+    out: Path,
+    max_tokens_total: int = DEFAULT_MAX_TOKENS,
+    skip_docker: bool = False,
+    tokens_file: Path | None = None,
 ) -> dict:
     """Évalue les niveaux ; le rapport est réécrit après chacun."""
     out.mkdir(parents=True, exist_ok=True)
-    budget, results = Budget(max_tokens_total), []
+    budget, results = Budget(max_tokens_total, tokens_file), []
 
     def write(complete: bool) -> dict:
         report = {"summary": summarize(results, complete), "tokens": budget.used, "levels": results}
@@ -328,8 +414,10 @@ def main(argv: list[str] | None = None) -> int:
     if not config.ANTHROPIC_API_KEY:
         print("ANTHROPIC_API_KEY est absente : évaluation impossible.", file=sys.stderr)
         return 2
-    out = args.out or REPORTS_DIR / time.strftime("%Y%m%d-%H%M%S")
-    report = asyncio.run(run(levels, out, args.max_tokens_total, args.skip_docker))
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    out = args.out or REPORTS_DIR / stamp
+    tokens_file = REPORTS_DIR / f"dossier-{stamp}.tokens"
+    report = asyncio.run(run(levels, out, args.max_tokens_total, args.skip_docker, tokens_file))
     print(f"Verdict : {report['summary']['verdict']} — rapport : {out / 'report.md'}")
     return 0 if report["summary"]["verdict"] == "RÉUSSI" else 1
 

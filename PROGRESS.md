@@ -64,9 +64,11 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - D4 utilise la plage du niveau retenu. Une erreur d'appel ou un budget dépassé donne un rapport partiel et le verdict « ÉCHEC ».
 - Évals de dossier : X3 échoue aussi sans aucun conteneur ou avec un conteneur arrêté en erreur ; X4 vise le premier service qui a une clé `build` ; X3 à X5 ne sont pas joués si X1 échoue. Un contrôle non exécuté ne vaut pas réussite (`--skip-docker` donne « ÉCHEC »).
 - Évals de dossier : le plafond compte tous les tokens (cache compris) et est vérifié avant chaque appel ; le niveau interrompu n'apparaît pas dans le rapport, son zip est conservé. « Durée » = durée de la construction seule. Jamais lancées sur l'API ni sur Docker.
+- Évals de dossier (étape 12) : les commandes Docker ne reçoivent pas la clé API (Compose l'interpolerait dans le code généré) ; un `docker-compose.yml` généré qui touche à la machine (privilèges, montage hors dossier…) n'est pas démarré (X3 en échec) ; ses ports publiés sont retirés de la copie d'essai, créée sous le dossier du rapport ; un contrôle qui plante compte en échec sans perdre la construction.
 
 ## Écarts aux specs
 
+- Étape 12, X5 : l'image `minlag/mermaid-cli` n'est pas autorisée sur cette machine ; les diagrammes sont rendus par `frontend/vendor/mermaid.min.js` (la bibliothèque de l'interface) dans Chrome, sans réseau.
 - Étape 10 : `scripts/smoke_real.py`, prévu « jetable, non livré », est versionné avec son test (`tests/test_smoke_real.py`) pour que les contrôles soient relisibles et rejouables ; il n'entre pas dans l'image Docker.
 - Étape 8 : `playwright install --with-deps chromium` non exécuté jusqu'au bout (le node de Playwright demande `libatomic`, et son hôte de téléchargement n'est pas autorisé). Les tests e2e utilisent le node et le Google Chrome du système en repli.
 - Étape 8 : `marked` 18 n'a plus de `marked.min.js` ; build UMD `lib/marked.umd.min.js` repris sous ce nom.
