@@ -33,6 +33,8 @@
 - [ ] **E9 bloquée : démon Docker inaccessible à `agent`** — `DOCKER_MODE=agent`, mais `/var/run/docker.sock` répond `permission denied` (`agent` hors du groupe `docker`). Donner l'accès (ex. `sudo usermod -aG docker agent`, puis nouvelle session), ou jouer à la main le bloc « Vérifier » de l'étape 9, puis cocher E9. Critère 5 de SPEC.md non vérifié.
 - [ ] **`alpine` absente de `DOCKER_IMAGES`** (harness/project.sh) — `scripts/backup.sh` (spec 11) lance `docker run --rm ... alpine` ; l'ajouter à la liste pour que l'agent puisse exécuter la vérification de sauvegarde.
 
+- [ ] **Plus aucune case faisable sans Docker** — E9, E13g et E13 attendent toutes l'accès à `docker.sock` : arrêter la boucle jusqu'à l'action humaine ci-dessus.
+
 ## Défauts découverts hors tâche
 
 <!-- Format : - [ ] **titre** (fichier:ligne) — ce qui cloche, ce qu'on attendait -->

@@ -30,3 +30,4 @@
 - **[E13d]** E9 toujours bloquée (docker.sock refusé). evals/run_dossier_evals.py (X1-X6, zip, budget) testé au faux client et faux Docker, jamais lancé en réel — tests : 242/242 verts, ruff propre.
 - **[E13e]** E9 toujours bloquée (docker.sock refusé). test_exploitation : redémarrage/reprise, sauvegarde/restauration (faux docker), purge, vrai serveur démo ; rouges si le comportement est cassé — 245 tests verts, ruff propre.
 - **[E13f]** E9 toujours bloquée (docker.sock refusé). README final + CHANGELOG 1.0.0 + test_readme (rouge avec l'ancien README) ; coûts « non mesurés » faute de clé — tests : 252/252 verts, ruff propre.
+- **[E13g1]** Checklist specs/13 dans PROGRESS racine + 2 tests (checklist, coût affiché) — 255/255, e2e 15/15, ruff propre. E9, E13g, E13 : docker.sock refusé, action humaine requise.

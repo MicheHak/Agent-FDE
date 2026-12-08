@@ -287,3 +287,14 @@ def test_privacy_hint_only_before_first_message(browser, tmp_path):
         page.click("#btn-new")
         expect(hint).to_be_visible()
         page.close()
+
+
+def test_header_shows_tokens_and_cost(browser, tmp_path):
+    names = ("INPUT", "OUTPUT", "CACHE_READ", "CACHE_WRITE")
+    prices = {f"PRICE_{name}_PER_MTOK": "1000" for name in names}
+    with server(tmp_path, **prices) as url:
+        page = new_page(browser, url)
+        page.click("#btn-new")
+        send(page, "Je veux suivre mes concurrents")
+        expect(page.locator("#usage")).to_have_text(re.compile(r"↓ .*↑ · ≈ \d+,\d{2} \$"))
+        page.close()

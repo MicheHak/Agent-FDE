@@ -86,10 +86,55 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - Étape 12 : en attente de clé. Aucune évaluation de dossier exécutée ; la partie réalisable sans clé (`evals/run_dossier_evals.py`) est reportée à l'étape 13.
 - Étape 9, retouche d'examen 1/3 (2026-12-08) : fondée mais inapplicable, `docker version` répond encore `permission denied`. Étape laissée non cochée. Seuls `tests/test_deploy.py` (7/7) et `docker compose config -q` ont été rejoués. Les fichiers de l'étape sont dans le commit `25ef887` (le rapport a examiné `a9a685c`, de l'étape 12). La sauvegarde demande aussi l'image `alpine`, absente des images autorisées.
 - Étape 9, retouche d’examen 1 du second rapport (2026-12-08) : même blocage (`docker version` : `permission denied`). Rien à corriger depuis le dépôt ; étape laissée non cochée jusqu’à l’action humaine (accès Docker, image `alpine`).
+- Étape 13 (non cochée, 2026-12-08) : `docker compose build`, dernière commande « Vérifier », échoue avec `permission denied` sur `docker.sock`.
 
 ## Réglages des prompts
 
 Aucun.
+
+## Définition de fini
+
+Checklist de `specs/13-definition-of-done.md`, déroulée le 2026-12-08. Exécutions du jour : `ruff check .` et `ruff format --check .` propres ; `pytest -m "not e2e" --cov --cov-fail-under=80` vert (couverture 99 %) ; `pytest -m e2e` vert. Docker et la clé API manquent : les lignes qui en dépendent restent décochées.
+
+### Fonctionnel
+- [ ] US-01 à US-12 de `03-specs-fonctionnelles.md` : chaque critère d'acceptation couvert par un test ou une vérification notée — Écart : US-03 CA2 et CA4, US-06 CA2 et US-09 CA2 dépendent du modèle réel (évals non jouées) ; aucun test pour US-03 CA5 côté saisie (texte remis), US-08 CA2 (diagramme invalide) et US-12 CA2 (mention de conservation). La revue critère par critère des autres reste à faire.
+- [x] Scénarios E1 à E10 (`15-tests-et-faux-client.md`) réussis — Preuve : `tests/e2e/test_ui.py` (`test_e1_new_project` à `test_e10_modification`).
+- [ ] Les trois niveaux produisent un dossier accepté par le validateur avec la vraie API (étape 12) — Écart : en attente de clé.
+- [ ] Un dossier généré de chaque niveau se construit et démarre avec `docker compose` (X3) — Écart : en attente de clé et d'accès à Docker.
+- [x] Modification après livraison et reprise de l'entretien testées — Preuve : `tests/test_build.py::test_modification`, `tests/test_api.py::test_reopen_keeps_files`, `tests/test_discovery.py::test_reopen_then_message`.
+
+### Agent
+- [x] Prompts lus depuis `backend/app/prompts/`, schémas et blueprints depuis `backend/app/resources/` ; rien de codé en dur — Preuve : `tests/test_llm.py::test_prompts_real_files`, `tests/test_sync_specs.py::test_sync_specs_copies_every_source`, `tests/test_blueprints.py::test_required_files`.
+- [x] Validation du brief B1 à B4 ; validateur V1 à V13 — Preuve : `tests/test_brief.py`, `tests/test_validator.py`.
+- [x] Compaction, troncature, reprise, modification, réouverture, budget de tokens, file d'attente : testés — Preuve : `tests/test_build.py::test_compact`, `tests/test_build.py::test_truncated_write`, `tests/test_build.py::test_resume_after_cut`, `tests/test_build.py::test_modification`, `tests/test_discovery.py::test_reopen_then_message`, `tests/test_build.py::test_token_budget`, `tests/test_build.py::test_queue`.
+- [ ] Cache de prompt actif (`cache_read_input_tokens > 0` constaté à l'étape 10) — Écart : en attente de clé.
+- [x] Versions des prompts dans le manifeste du zip — Preuve : `tests/test_api.py::test_full_journey`.
+
+### Qualité
+- [x] `make lint`, `make test` (couverture ≥ 80 %) et `make test-e2e` passent — Preuve : `make` absent, commandes du `Makefile` exécutées directement (voir ci-dessus).
+- [x] Aucun test n'appelle l'API réelle — Preuve : suites vertes sans clé, avec `api.anthropic.com` hors des hôtes autorisés ; moteurs testés avec le faux client.
+- [x] Évals d'entretien au seuil, rapport archivé (ou blocage documenté) — Preuve : blocage documenté (« Blocages », étape 11) ; aucun rapport, seuil non mesuré.
+- [x] Évals de dossier au seuil, rapport archivé (ou blocage documenté) — Preuve : blocage documenté (« Blocages », étape 12) ; aucun rapport, seuil non mesuré.
+- [ ] Interface conforme à la maquette (captures dans `docs/captures/`) — Écart : captures présentes et comparées par l'agent ; recette visuelle humaine à faire.
+
+### Sécurité
+- [x] `docs/securite.md` : menaces M1 à M11 avec preuve — Preuve : `tests/test_securite.py::test_every_threat_has_a_proof`, `tests/test_securite.py::test_cited_proofs_exist`.
+- [x] Mode démo impossible avec un mot de passe défini (test) — Preuve : `tests/test_api.py::test_config_fields_and_demo_mode`.
+- [ ] Aucun secret dans le dépôt, l'image ni les logs — Écart : image non construite (Docker). Dépôt : le `grep` « sk-ant- » de l'étape 13 ne renvoie que l'expression de détection de `backend/app/blueprints.py`, qui n'est pas un secret.
+- [ ] En-têtes de sécurité présents ; `script-src 'self'` — Écart : configuration comparée à la référence (`tests/test_deploy.py::test_caddyfile_matches_reference`) et CSP appliquée en e2e, mais aucune réponse réelle de Caddy observée.
+- [ ] Conteneur : UID 1000, lecture seule, `cap_drop: ALL`, port 8000 non publié — Écart : fichiers conformes (`tests/test_deploy.py::test_compose_matches_reference`), conteneur jamais démarré.
+
+### Exploitation
+- [x] Logs JSON avec les événements de `09-observabilite-journalisation.md` — Preuve : `tests/test_config.py::test_log_line_is_json`, `tests/test_definition_of_done.py::test_log_events_of_spec_09_are_emitted`.
+- [ ] Sauvegarde et restauration testées ; purge testée — Écart : purge testée ; sauvegarde et restauration seulement avec un faux `docker` (`tests/test_exploitation.py::test_backup_then_restore_brings_projects_back`), jamais sur un volume réel.
+- [x] Redémarrage pendant une construction → reprise fonctionnelle — Preuve : `tests/test_exploitation.py::test_restart_during_build_then_resume` (serveur Uvicorn réel, sans Docker).
+- [x] Tokens et coût estimé visibles dans l'interface — Preuve : `tests/e2e/test_ui.py::test_header_shows_tokens_and_cost`.
+- [x] CI GitHub Actions présente (lint, tests, build) — Preuve : `tests/test_deploy.py::test_ci_workflow` ; jamais exécutée sur GitHub.
+
+### Documentation
+- [x] README complet (sections listées à l'étape 13) — Preuve : `tests/test_readme.py::test_sections_in_order` ; coûts non mesurés faute de clé.
+- [x] `PROGRESS.md` à jour : décisions, écarts, réglages des prompts, consommation de tokens — Preuve : sections de ce fichier.
+- [ ] `CHANGELOG.md` en 1.0.0 ; tag `v1.0.0` — Écart : `CHANGELOG.md` fait ; tag laissé à l'humain, après les vérifications Docker et API.
 
 ## Consommation de tokens
 
