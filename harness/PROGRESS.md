@@ -32,3 +32,4 @@
 - **[E13]** 4 tests e2e (US-03 CA5, US-08 CA2, US-12 CA2), rouges front cassé ; revue des US. Vérifier : ruff, 256/256, e2e 19/19, Compose healthy. grep : motif V5 seul. Tag laissé à l'humain. COMPLETE.
 - **[E13]** Retouches d’examen : motif V5 coupé, grep des clés vide (dépôt et conteneur), PROGRESS corrigé, 1 test rouge avant. 257/257, e2e 19/19, ruff propre. COMPLETE.
 - **[E10]** NON cochée : smoke_real + test, 3 essais réels (51 423 tok), seul « ≤2 questions » échoue. Prochain : E11 (prompt) puis rejouer E10. Evals : écrire .tokens d'abord (BUGS).
+- **[E10]** Retouches d'examen : smoke_real code 0 (6/6, 19 071 tok), prompt et tokens E11 (2/3 complètes) consignés dans PROGRESS racine. Suite : E11.

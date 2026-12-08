@@ -66,9 +66,10 @@
       1. harness/TODO.md:37 — L'étape 9 n'est pas faite : aucune commande « Vérifier » n'a tourné, car `docker.sock` refuse encore l'utilisateur `agent` (vérifié à l'instant) et la sauvegarde demande l'image `alpine`, qui n'est pas autorisée. — Après l'action humaine (`agent` ajouté au groupe `docker`, `alpine` autorisée), rejouer tout le bloc « Vérifier » de `specs/12-plan-de-realisation.md:276-290`, streaming Caddy compris. Ensuite seulement, cocher E9 et faire le commit « etape-09: Docker, CI, sauvegarde ». D'ici là, laisser E9 non cochée.
 
 
-- **[E10] bloquée** (2026-12-08) : smoke_real 3/3 en échec sur « au plus 2 questions » (prompt, réglable seulement en E11/E12). Prochain tour : ne pas rejouer E10 tel quel ; faire E11, puis rejouer `scripts/smoke_real.py` et cocher E10.
+- **[E10] débloquée** (2026-12-08) : smoke_real en code 0 après réglage du prompt.
 - **[E11/E12]** `evals/run_interview_evals.py` et `run_dossier_evals.py` n'écrivent pas le fichier `evals/reports/<nom>-<horodatage>.tokens` exigé : à ajouter AVANT tout lancement réel, sinon le plafond cumulé ne les compte pas.
 
 - [ ] **Review the rescue commit `82941ff`** (turn 2): committed by the
       loop, tests green but task not reviewed — check against the evidence
       that the work is really finished.
+- **[E11]** `run_interview_evals.py` : un rapport intermédiaire (exécution coupée) affiche « plafond de tokens atteint » alors que le plafond n'est pas atteint (vu : `complet-2`). Reste 1 exécution complète sur 3 : la lancer en arrière-plan.

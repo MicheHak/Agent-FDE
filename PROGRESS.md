@@ -14,7 +14,7 @@
 | 7 | API REST et SSE | [x] | 2026-12-08 | `etape-07` |
 | 8 | Front web | [x] | 2026-12-08 | `etape-08` |
 | 9 | Docker, CI, sauvegarde | [x] | 2026-12-08 | `etape-09` |
-| 10 | Essai réel (clé API) | [ ] | | |
+| 10 | Essai réel (clé API) | [x] | 2026-12-08 | `etape-10` |
 | 11 | Évaluations d'entretien | [ ] | | |
 | 12 | Évaluations de dossier | [ ] | | |
 | 13 | Durcissement, documentation, livraison | [x] | 2026-12-08 | `etape-13` |
@@ -83,14 +83,29 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 
 - Étape 9 : débloquée le 2026-12-08 (accès à `docker.sock` donné, image `alpine` autorisée). Bloc « Vérifier » joué : `app` healthy ; `/api/health` → `{"status":"ok","version":"1.0.0"}` ; `/api/sessions` 401 sans jeton, `[]` avec ; CSP et `X-Frame-Options: DENY` servis par Caddy ; UID 1000 ; `touch /srv/x` refusé (lecture seule) ; archive de sauvegarde produite, contenant `sessions/` (vide à ce moment ; restauration non jouée) ; en mode démo, lignes `data:` reçues une à une à travers Caddy (environ 30 ms d'écart, avec et sans compression). `.env`, `.env.test`, archives et volumes d'essai supprimés.
 
-- Étape 10 : **bloquée** le 2026-12-08, clé fournie. `python scripts/smoke_real.py` sort en code 1 sur 3 essais sur 3, sur le seul contrôle « au plus 2 questions par message » (mesure de `specs/10` : nombre de `?` hors code et guillemets). Le premier message du modèle regroupe plusieurs questions dans chacun de ses deux points numérotés. Les autres contrôles réussissent : `check_models` (`claude-sonnet-5-5`, `claude-opus-5-5`), texte par morceaux, niveau `poc` fixé au 2e tour, ligne d'avancement en italique, `cache_read_input_tokens` > 0 au 2e appel (5 205). Hypothèse : `discovery-system.md` demande « une ou deux questions » mais illustre l'aide par « 50 demandes par jour ? 500 ? ». Les prompts ne se modifient qu'aux étapes 11 et 12 : régler à l'étape 11, puis rejouer le script et cocher l'étape 10.
-- Étape 11 : en attente de clé (état antérieur au 2026-12-08 ; clé fournie depuis). Aucune évaluation d'entretien exécutée ; la partie réalisable sans clé est reportée à l'étape 13.
+- Étape 10 : débloquée le 2026-12-08. D'abord bloquée (3 essais en code 1, seul contrôle « au plus 2 questions par message » en échec), puis réussie après le réglage de `discovery-system.md` (« Réglages des prompts ») : `python scripts/smoke_real.py` sort en code 0, les 6 contrôles réussis (`check_models` `claude-sonnet-5-5` et `claude-opus-5-5`, texte par morceaux, niveau `poc`, ligne d'avancement, au plus 2 questions, `cache_read_input_tokens` > 0 au 2e appel : 5 884).
+- Étape 11 : en cours, seuils pas encore démontrés sur une exécution complète. 2 des 3 exécutions complètes utilisées (« Consommation de tokens »).
 - Étape 12 : en attente de clé. Aucune évaluation de dossier exécutée ; la partie réalisable sans clé (`evals/run_dossier_evals.py`) est reportée à l'étape 13.
 - Étape 13 : accès à `docker.sock` rétabli le 2026-12-08 ; `docker compose build` réussit.
 
 ## Réglages des prompts
 
-Aucun.
+### 2026-12-08 — `discovery-system.md` (étape 11)
+
+**Constat** : à l'étape 10, 3 essais sur 3 échouent sur « au plus 2 questions par message ». Première évaluation complète (`evals/reports/20261208-185213`) : D1 83 %, D2 0 %, D4 0 %, D5 17 % (seuils 100, 100, 80 et 100 %) ; le juge relève des récapitulatifs longs et des questions groupées.
+
+**Modification** :
+- niveau : retenir le plus bas qui couvre le besoin (très petite structure avec validation humaine → `poc`), l'annoncer avec sa raison ;
+- récapitulatif : concis, propositions du FDE rangées dans Hypothèses, une seule question de validation à la fin ; tout ajout ou correction de l'utilisateur redemande la validation ;
+- budget de questions pour tout l'entretien : poc 8, equipe 15, production 28 (au lieu des fourchettes 5–10, 10–18, 18–30) ;
+- une seule question par message (une deuxième si courte et liée), jamais plus de deux « ? », exemples sans « ? » ; messages courts sans jargon ; le challenge peut proposer un outil du marché.
+
+**Effet mesuré** :
+- ciblée P1 et P4 (`cible-1`) : D2, D4, D5 à 100 % ; D1 à 50 % (P4 classé `equipe`) ;
+- complète interrompue (`complet-2`), P1 et P2 seulement : D1 à D9 à 100 % ;
+- `scripts/smoke_real.py` : code 0.
+
+Les rapports (`evals/reports/`) ne sont pas versionnés.
 
 ## Définition de fini
 
@@ -156,3 +171,16 @@ Checklist de `specs/13-definition-of-done.md`, déroulée le 2026-12-08. Exécut
 ## Consommation de tokens
 
 Étape 10 (plafond 300 000) : 3 essais de 16 968, 17 331 et 17 124 tokens, soit 51 423 (entrée, sortie, lecture et écriture de cache).
+Essai réussi après le réglage du prompt : 19 071 tokens. Total de l'étape 10 : 70 494.
+
+Étape 11 (plafond 1 500 000 par exécution, 3 exécutions complètes au maximum) :
+
+| Exécution (fichier `.tokens`) | Portée | Tokens | Résultat |
+|---|---|---|---|
+| `interview-20261208-185213` | complète n° 1 (6 personas) | 1 020 838 | ÉCHEC |
+| `interview-20261208-190927` | ciblée (P1, P4) | 283 497 | ÉCHEC (D1) |
+| `interview-20261208-191337` | complète n° 2, interrompue par la coupure du tour | 558 255 | rapport partiel (P1, P2) |
+
+Total de l'étape 11 : 1 862 590. Exécutions complètes utilisées : 2 sur 3 (l'interrompue est comptée) ; il en reste 1.
+
+Total des étapes 10 et 11 : 1 933 084.
