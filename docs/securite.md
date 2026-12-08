@@ -16,7 +16,7 @@ Revue de l'étape 13 : une ligne par menace de `specs/08-securite-garde-fous.md`
 | M10 | Mode démo en production | `FDE_FAKE_LLM` ignoré avec un mot de passe ; bandeau en mode démo | `tests/test_api.py::test_config_fields_and_demo_mode`, `frontend/app.js` contient `Mode démonstration : réponses simulées.` |
 | M11 | Conservation illimitée | `RETENTION_DAYS`, purge quotidienne, suppression par projet | `tests/test_storage.py::test_purge_older_than`, `tests/test_api.py::test_lifespan_recovers_purges_and_checks_models`, `tests/test_storage.py::test_delete` |
 
-La section « Données » du README (M11) est rédigée avec le README final.
+Côté utilisateur, M11 est décrite dans la section « Données » du [README](../README.md).
 
 ## Limites connues
 

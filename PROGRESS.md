@@ -75,6 +75,7 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - Restauration après erreur : copie complète de `messages` au lieu de `del messages[n_msg:]`, qui laisserait le texte ajouté au dernier message après une réouverture.
 - `add_user_message` fusionne aussi avec un dernier message `user` au contenu texte (tour interrompu), pour ne jamais avoir deux `user` consécutifs.
 - Étape 13, point 2 : essais d'exploitation faits sans Docker (`tests/test_exploitation.py` : vrai serveur Uvicorn en mode démo, arrêt par SIGTERM ; sauvegarde et restauration avec un faux `docker` sur un dossier temporaire, `chown` neutralisé). Restent à jouer avec Docker : volume réel, image `alpine`, `chown`, `docker compose restart`.
+- Étape 13, point 3 : la section « Coûts constatés » du README ne contient aucune mesure (étapes 10 à 12 en attente de clé). À remplir après l’étape 12.
 
 ## Blocages
 
