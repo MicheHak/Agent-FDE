@@ -193,7 +193,23 @@ async def test_run_stops_cleanly_when_budget_exceeded(tmp_path):
     assert len(client.calls) == 1
     assert report["summary"]["complete"] is False
     assert report["summary"]["verdict"] == "ÉCHEC"
-    assert (tmp_path / "report.md").exists()
+    assert "plafond de tokens atteint" in (tmp_path / "report.md").read_text(encoding="utf-8")
+
+
+async def test_intermediate_report_does_not_blame_the_budget(tmp_path, monkeypatch):
+    llm.set_client(FakeClient(_script()))
+    seen = []
+    original = evals.interview
+
+    async def spy(persona, budget):
+        if persona["id"] == "P2":  # rapport laissé sur disque si le processus est coupé ici
+            seen.append((tmp_path / "report.md").read_text(encoding="utf-8"))
+        return await original(persona, budget)
+
+    monkeypatch.setattr(evals, "interview", spy)
+    await evals.run([PERSONA, {**PERSONA, "id": "P2"}], tmp_path)
+    assert "Rapport partiel : exécution non terminée." in seen[0]
+    assert "plafond" not in seen[0]
 
 
 def test_main_refuses_to_run_without_key(monkeypatch, capsys):

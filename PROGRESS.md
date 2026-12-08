@@ -15,7 +15,7 @@
 | 8 | Front web | [x] | 2026-12-08 | `etape-08` |
 | 9 | Docker, CI, sauvegarde | [x] | 2026-12-08 | `etape-09` |
 | 10 | Essai réel (clé API) | [x] | 2026-12-08 | `etape-10` |
-| 11 | Évaluations d'entretien | [ ] | | |
+| 11 | Évaluations d'entretien | [x] | 2026-12-08 | `etape-11` |
 | 12 | Évaluations de dossier | [ ] | | |
 | 13 | Durcissement, documentation, livraison | [x] | 2026-12-08 | `etape-13` |
 
@@ -84,7 +84,7 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - Étape 9 : débloquée le 2026-12-08 (accès à `docker.sock` donné, image `alpine` autorisée). Bloc « Vérifier » joué : `app` healthy ; `/api/health` → `{"status":"ok","version":"1.0.0"}` ; `/api/sessions` 401 sans jeton, `[]` avec ; CSP et `X-Frame-Options: DENY` servis par Caddy ; UID 1000 ; `touch /srv/x` refusé (lecture seule) ; archive de sauvegarde produite, contenant `sessions/` (vide à ce moment ; restauration non jouée) ; en mode démo, lignes `data:` reçues une à une à travers Caddy (environ 30 ms d'écart, avec et sans compression). `.env`, `.env.test`, archives et volumes d'essai supprimés.
 
 - Étape 10 : débloquée le 2026-12-08. D'abord bloquée (3 essais en code 1, seul contrôle « au plus 2 questions par message » en échec), puis réussie après le réglage de `discovery-system.md` (« Réglages des prompts ») : `python scripts/smoke_real.py` sort en code 0, les 6 contrôles réussis (`check_models` `claude-sonnet-5-5` et `claude-opus-5-5`, texte par morceaux, niveau `poc`, ligne d'avancement, au plus 2 questions, `cache_read_input_tokens` > 0 au 2e appel : 5 884).
-- Étape 11 : en cours, seuils pas encore démontrés sur une exécution complète. 2 des 3 exécutions complètes utilisées (« Consommation de tokens »).
+- Étape 11 : levée le 2026-12-08. La 3e et dernière exécution complète autorisée a le verdict « RÉUSSI » (`docs/evals/entretien-2026-12-08.md`).
 - Étape 12 : en attente de clé. Aucune évaluation de dossier exécutée ; la partie réalisable sans clé (`evals/run_dossier_evals.py`) est reportée à l'étape 13.
 - Étape 13 : accès à `docker.sock` rétabli le 2026-12-08 ; `docker compose build` réussit.
 
@@ -105,7 +105,13 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - complète interrompue (`complet-2`), P1 et P2 seulement : D1 à D9 à 100 % ;
 - `scripts/smoke_real.py` : code 0.
 
-Les rapports (`evals/reports/`) ne sont pas versionnés.
+**Confirmation** (prompt inchangé depuis la mesure précédente) :
+- ciblée P3 et P4 (`cible-2a`), P5 et P6 (`cible-2b`) : verdict « RÉUSSI » ;
+- complète n° 3 (`complet-3`, 6 personas) : « RÉUSSI » ; D4 à 83 % (seuil 80 %, P6 à 25 questions, au-delà de la plage tolérée), les autres vérifications à 100 % ; moyennes du juge de 4,0 à 5,0.
+
+La marge est faible sur D4 et sur les notes `fidelite_brief` et `experience` (4,0 pour un seuil de 4,0) : à rejouer après tout changement du prompt.
+
+Les rapports (`evals/reports/`) ne sont pas versionnés ; seul le rapport de confirmation est copié dans `docs/evals/`.
 
 ## Définition de fini
 
@@ -128,7 +134,7 @@ Checklist de `specs/13-definition-of-done.md`, déroulée le 2026-12-08. Exécut
 ### Qualité
 - [x] `make lint`, `make test` (couverture ≥ 80 %) et `make test-e2e` passent — Preuve : `make` absent, commandes du `Makefile` exécutées directement (voir ci-dessus).
 - [x] Aucun test n'appelle l'API réelle — Preuve : suites vertes sans clé, avec `api.anthropic.com` hors des hôtes autorisés ; moteurs testés avec le faux client.
-- [x] Évals d'entretien au seuil, rapport archivé (ou blocage documenté) — Preuve : blocage documenté (« Blocages », étape 11) ; aucun rapport, seuil non mesuré.
+- [x] Évals d'entretien au seuil, rapport archivé (ou blocage documenté) — Preuve : verdict « RÉUSSI », rapport `docs/evals/entretien-2026-12-08.md`.
 - [x] Évals de dossier au seuil, rapport archivé (ou blocage documenté) — Preuve : blocage documenté (« Blocages », étape 12) ; aucun rapport, seuil non mesuré.
 - [ ] Interface conforme à la maquette (captures dans `docs/captures/`) — Écart : captures présentes et comparées par l'agent ; recette visuelle humaine à faire.
 
@@ -180,7 +186,10 @@ Essai réussi après le réglage du prompt : 19 071 tokens. Total de l'étape 10
 | `interview-20261208-185213` | complète n° 1 (6 personas) | 1 020 838 | ÉCHEC |
 | `interview-20261208-190927` | ciblée (P1, P4) | 283 497 | ÉCHEC (D1) |
 | `interview-20261208-191337` | complète n° 2, interrompue par la coupure du tour | 558 255 | rapport partiel (P1, P2) |
+| `interview-20261208-192612` | ciblée (P3, P4) | 368 462 | RÉUSSI |
+| `interview-20261208-192616` | ciblée (P5, P6) | 400 508 | RÉUSSI |
+| `interview-20261208-193149` | complète n° 3 (6 personas) | 1 023 913 | RÉUSSI |
 
-Total de l'étape 11 : 1 862 590. Exécutions complètes utilisées : 2 sur 3 (l'interrompue est comptée) ; il en reste 1.
+Total de l'étape 11 : 3 655 473. Exécutions complètes utilisées : 3 sur 3.
 
-Total des étapes 10 et 11 : 1 933 084.
+Total des étapes 10 et 11 : 3 725 967.

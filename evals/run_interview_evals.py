@@ -135,7 +135,7 @@ def _average(results: list[dict], criterion: str) -> float | None:
     return round(sum(notes) / len(notes), 2)
 
 
-def summarize(results: list[dict], complete: bool) -> dict:
+def summarize(results: list[dict], complete: bool, budget_exceeded: bool = False) -> dict:
     """Taux par vérification, moyennes du juge et verdict global."""
     thresholds = {f"D{n}": 1.0 for n in range(1, 10)} | {"D4": 0.8, "D8": 0.9, "D9": 0.95}
     checks = {
@@ -153,6 +153,7 @@ def summarize(results: list[dict], complete: bool) -> dict:
     return {
         "verdict": "RÉUSSI" if passed else "ÉCHEC",
         "complete": complete,
+        "budget_exceeded": budget_exceeded,
         "checks": checks,
         "notes": notes,
     }
@@ -269,7 +270,8 @@ def _markdown(report: dict) -> str:
     summary = report["summary"]
     lines = ["# Évaluation de l'entretien", "", f"**Verdict : {summary['verdict']}**", ""]
     if not summary["complete"]:
-        lines += ["Rapport partiel : plafond de tokens atteint.", ""]
+        reason = "plafond de tokens atteint" if summary["budget_exceeded"] else "exécution non terminée"
+        lines += [f"Rapport partiel : {reason}.", ""]
     lines += [f"Tokens consommés : {report['tokens']}", "", "## Synthèse", ""]
     lines += ["| Vérification | Taux | Seuil | OK |", "|---|---|---|---|"]
     lines += [
@@ -304,8 +306,9 @@ async def run(
     out.mkdir(parents=True, exist_ok=True)
     budget, results = Budget(max_tokens_total, tokens_file), []
 
-    def write(complete: bool) -> dict:
-        report = {"summary": summarize(results, complete), "tokens": budget.used, "personas": results}
+    def write(complete: bool, budget_exceeded: bool = False) -> dict:
+        summary = summarize(results, complete, budget_exceeded)
+        report = {"summary": summary, "tokens": budget.used, "personas": results}
         (out / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         (out / "report.md").write_text(_markdown(report), encoding="utf-8")
         return report
@@ -316,7 +319,7 @@ async def run(
                 transcript = await interview(persona, budget)
                 judge = await judge_interview(persona, transcript, budget)
             except BudgetExceeded:
-                return write(False)
+                return write(False, budget_exceeded=True)
             except Exception as exc:  # appel du simulateur ou du juge en échec
                 empty = {"chat_log": [], "brief": None, "level": None, "first_level_message": None}
                 transcript, judge = {**empty, "launched": False, "error": type(exc).__name__}, None

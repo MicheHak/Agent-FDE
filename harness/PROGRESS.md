@@ -33,3 +33,4 @@
 - **[E13]** Retouches d’examen : motif V5 coupé, grep des clés vide (dépôt et conteneur), PROGRESS corrigé, 1 test rouge avant. 257/257, e2e 19/19, ruff propre. COMPLETE.
 - **[E10]** NON cochée : smoke_real + test, 3 essais réels (51 423 tok), seul « ≤2 questions » échoue. Prochain : E11 (prompt) puis rejouer E10. Evals : écrire .tokens d'abord (BUGS).
 - **[E10]** Retouches d'examen : smoke_real code 0 (6/6, 19 071 tok), prompt et tokens E11 (2/3 complètes) consignés dans PROGRESS racine. Suite : E11.
+- **[E11]** Évals d'entretien RÉUSSI (3e complète, D4 83 %), rapport dans docs/evals ; libellé du rapport partiel corrigé (test). 1,79 M tok ce tour, 3,73 M cumulés. Tests verts, ruff propre.

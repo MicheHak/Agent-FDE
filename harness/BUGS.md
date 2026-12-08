@@ -72,4 +72,4 @@
 - [ ] **Review the rescue commit `82941ff`** (turn 2): committed by the
       loop, tests green but task not reviewed — check against the evidence
       that the work is really finished.
-- **[E11]** `run_interview_evals.py` : un rapport intermédiaire (exécution coupée) affiche « plafond de tokens atteint » alors que le plafond n'est pas atteint (vu : `complet-2`). Reste 1 exécution complète sur 3 : la lancer en arrière-plan.
+- **[E11]** Réglé : le rapport intermédiaire dit « exécution non terminée » (testé). E12 : environ 6,2 M tokens restent sous le plafond cumulé de 10 M.
