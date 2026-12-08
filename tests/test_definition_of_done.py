@@ -65,3 +65,11 @@ def test_key_grep_of_step_13_finds_nothing():
     assert "PROGRESS.md" in files and "backend/app/blueprints.py" in files
     found = subprocess.run(["grep", "-I", "sk-ant-", "--", *files], cwd=ROOT, capture_output=True, text=True)
     assert (found.returncode, found.stdout) == (1, "")
+
+
+def test_no_gap_waits_for_the_key_once_real_steps_are_done():
+    progress = (ROOT / "PROGRESS.md").read_text(encoding="utf-8")
+    for step in (10, 11, 12):
+        assert re.search(rf"^\| {step} \|.*\| \[x\] \|", progress, re.M)
+    stale = re.compile(r"attente de clé|faute de clé|clé API manque")
+    assert stale.findall(progress.split("## Définition de fini")[1]) == []

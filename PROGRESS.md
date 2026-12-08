@@ -130,10 +130,10 @@ Les rapports (`evals/reports/`) ne sont pas versionnés ; seul le rapport de con
 
 ## Définition de fini
 
-Checklist de `specs/13-definition-of-done.md`, déroulée le 2026-12-08. Exécutions du jour : `ruff check .` et `ruff format --check .` propres ; `pytest -m "not e2e" --cov --cov-fail-under=80` vert (couverture 99 %) ; `pytest -m e2e` vert ; `docker compose build` réussi ; pile Compose démarrée en mode démo (`DOMAIN=:80`) puis supprimée avec ses volumes. La clé API manque : les lignes qui en dépendent restent décochées.
+Checklist de `specs/13-definition-of-done.md`, déroulée le 2026-12-08. Exécutions du jour : `ruff check .` et `ruff format --check .` propres ; `pytest -m "not e2e" --cov --cov-fail-under=80` vert (couverture 99 %) ; `pytest -m e2e` vert ; `docker compose build` réussi ; pile Compose démarrée en mode démo (`DOMAIN=:80`) puis supprimée avec ses volumes. Lignes dépendant du modèle réel actualisées après les étapes 10 à 12.
 
 ### Fonctionnel
-- [ ] US-01 à US-12 de `03-specs-fonctionnelles.md` : chaque critère d'acceptation couvert par un test ou une vérification notée — Écart : US-03 CA2 et CA4, US-06 CA2 et US-09 CA2 dépendent du modèle réel (évals non jouées faute de clé). Les autres critères sont couverts (« Revue des critères US » ci-dessous).
+- [ ] US-01 à US-12 de `03-specs-fonctionnelles.md` : chaque critère d'acceptation couvert par un test ou une vérification notée — Écart : US-06 CA2 (seuls les fichiers concernés réécrits) et US-09 CA2 (le FDE repart du brief sans reposer les questions) dépendent du modèle réel et aucune évaluation ne les joue ; à vérifier à la main. Les autres critères sont couverts (« Revue des critères US » ci-dessous).
 - [x] Scénarios E1 à E10 (`15-tests-et-faux-client.md`) réussis — Preuve : `tests/e2e/test_ui.py` (`test_e1_new_project` à `test_e10_modification`).
 - [ ] Les trois niveaux produisent un dossier accepté par le validateur avec la vraie API (étape 12) — Écart : `poc` et `equipe` acceptés ; `production` non vérifié (« Blocages », étape 12).
 - [ ] Un dossier généré de chaque niveau se construit et démarre avec `docker compose` (X3) — Écart : réussi pour `poc` et `equipe` ; `production` non vérifié (« Blocages », étape 12).
@@ -143,7 +143,7 @@ Checklist de `specs/13-definition-of-done.md`, déroulée le 2026-12-08. Exécut
 - [x] Prompts lus depuis `backend/app/prompts/`, schémas et blueprints depuis `backend/app/resources/` ; rien de codé en dur — Preuve : `tests/test_llm.py::test_prompts_real_files`, `tests/test_sync_specs.py::test_sync_specs_copies_every_source`, `tests/test_blueprints.py::test_required_files`.
 - [x] Validation du brief B1 à B4 ; validateur V1 à V13 — Preuve : `tests/test_brief.py`, `tests/test_validator.py`.
 - [x] Compaction, troncature, reprise, modification, réouverture, budget de tokens, file d'attente : testés — Preuve : `tests/test_build.py::test_compact`, `tests/test_build.py::test_truncated_write`, `tests/test_build.py::test_resume_after_cut`, `tests/test_build.py::test_modification`, `tests/test_discovery.py::test_reopen_then_message`, `tests/test_build.py::test_token_budget`, `tests/test_build.py::test_queue`.
-- [ ] Cache de prompt actif (`cache_read_input_tokens > 0` constaté à l'étape 10) — Écart : en attente de clé.
+- [x] Cache de prompt actif (`cache_read_input_tokens > 0` constaté à l'étape 10) — Preuve : `scripts/smoke_real.py` en code 0, 5 884 tokens lus en cache au 2e appel (« Blocages », étape 10).
 - [x] Versions des prompts dans le manifeste du zip — Preuve : `tests/test_api.py::test_full_journey`.
 
 ### Qualité
@@ -179,6 +179,7 @@ Checklist de `specs/13-definition-of-done.md`, déroulée le 2026-12-08. Exécut
 | US-01 CA1 à CA4 | `test_auth`, `test_login_screen`, `test_login_rate_limit`, `test_startup_warns_without_password` ; comparaison en temps constant lue dans `main.py` (`hmac.compare_digest`) |
 | US-02 CA1 à CA3 | `test_e1_new_project`, `test_e7_reload_keeps_state`, `test_list_sessions_sorted_by_update` |
 | US-03 CA1, CA3, CA5, CA6 | `test_e2_streaming_and_level`, `test_set_level`, `test_exception_restores_history`, `test_failed_turn_restores_the_typed_text`, `test_turn_survives_client_disconnect` |
+| US-03 CA2, CA4 | modèle réel : D2 et D5 à 100 % (`docs/evals/entretien-2026-12-08.md`) |
 | US-04 CA1 à CA4 | `test_e3_build_starts`, `test_e4_dossier_ready`, `test_full_journey` (construction en tâche de fond, sans client connecté) |
 | US-05 CA1 à CA3 | `test_full_journey`, `test_e6_download`, `test_demo_dossier_is_valid` |
 | US-06 CA1, CA3 | `test_modification`, `test_e10_modification` |

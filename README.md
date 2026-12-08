@@ -128,6 +128,8 @@ Mesures du 2026-12-08 avec l'API réelle, une construction par niveau ([rapport]
 | Équipe | 2 978 848 | 2 119 s (environ 35 min) | 0 |
 | Production | non mesuré (construction coupée, voir [PROGRESS.md](PROGRESS.md)) | non mesurée | non mesurés |
 
+Entretien : le coût d'un entretien seul n'a pas été isolé. L'évaluation de six entretiens, utilisateur simulé et juge compris, a consommé 1 023 913 tokens ([rapport](docs/evals/entretien-2026-12-08.md)).
+
 Le coût d'une construction est borné par `MAX_BUILD_TOKENS_TOTAL` et `MAX_BUILD_TURNS`. Le compteur de tokens de chaque projet s'affiche dans l'en-tête.
 
 ## Limites connues

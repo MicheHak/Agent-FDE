@@ -76,6 +76,9 @@ def test_data_costs_limits_and_development():
         tokens, seconds = (f"{int(value):,}".replace(",", " ") for value in row.groups())
         assert f"| {label} | {tokens} | {seconds} s" in costs, label
     assert "| Production | non mesuré (construction coupée" in costs
+    interview = (ROOT / "docs/evals/entretien-2026-12-08.md").read_text(encoding="utf-8")
+    total = int(re.search(r"^Tokens consommés : (\d+)$", interview, re.M)[1])
+    assert f"{total:,} tokens".replace(",", " ") in costs
     limits = section("Limites connues")
     for word in ("worker", "multi-utilisateur", "import de documents", "estimation de coût"):
         assert word in limits, word
