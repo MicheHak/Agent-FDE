@@ -38,4 +38,11 @@
 - [x] **[E10]** Réaliser l'étape 10 « Essai réel (clé API) » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-10: Essai réel (clé API) » — NÉCESSITE ANTHROPIC_API_KEY : si absente, noter « en attente de clé » dans PROGRESS.md et cocher la case (voir BUGS.md)
 - [x] **[E11]** Réaliser l'étape 11 « Évaluations d'entretien » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-11: Évaluations d'entretien » — NÉCESSITE ANTHROPIC_API_KEY : si absente, noter « en attente de clé » dans PROGRESS.md et cocher la case (voir BUGS.md)
 - [x] **[E12]** Réaliser l'étape 12 « Évaluations de dossier » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-12: Évaluations de dossier » — NÉCESSITE ANTHROPIC_API_KEY : si absente, noter « en attente de clé » dans PROGRESS.md et cocher la case (voir BUGS.md)
+- [x] **[E13a]** Étape 13, point 1 : `docs/securite.md`, menaces M1 à M11 avec preuve, vérifiées par test
+- [ ] **[E13b]** Afficher sous la saisie du premier message le texte de specs/08 « Évitez de coller des données personnelles réelles : anonymisez vos exemples. » (absent du front), avec test e2e
+- [ ] **[E13c]** Part sans clé de l'étape 11 : `evals/run_interview_evals.py` et `tests/test_interview_evals.py` (D1 à D9 sans API)
+- [ ] **[E13d]** Part sans clé de l'étape 12 : `evals/run_dossier_evals.py` (X1 à X6), testé avec le faux client
+- [ ] **[E13e]** Étape 13, point 2, sans Docker : tests redémarrage → reprise, sauvegarde → restauration, purge
+- [ ] **[E13f]** Étape 13, points 3 et 4 : README final et `CHANGELOG.md` 1.0.0
+- [ ] **[E13g]** Étape 13, points 5 et Vérifier : checklist de specs/13 dans le PROGRESS.md racine (tag `v1.0.0` laissé à l'humain)
 - [ ] **[E13]** Réaliser l'étape 13 « Durcissement, documentation, livraison » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-13: Durcissement, documentation, livraison » — traite aussi tout ce qui ne demande pas de clé des étapes 10 à 12 laissées en attente
