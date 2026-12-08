@@ -255,7 +255,7 @@ ALLOWED_HOSTS="${ALLOWED_HOSTS:-pypi.org files.pythonhosted.org cdn.jsdelivr.net
 # donne root sur la machine à qui écrit les Dockerfile. DOCKER_IMAGES : les
 # images permises à `docker run --rm` (mode agent).
 DOCKER_MODE="${DOCKER_MODE:-agent}"
-DOCKER_IMAGES="${DOCKER_IMAGES:-python:3.12-slim caddy:2}"
+DOCKER_IMAGES="${DOCKER_IMAGES:-python:3.12-slim caddy:2 alpine}"
 DOCKER_ALLOW_NON_VM="${DOCKER_ALLOW_NON_VM:-0}"
 # Appels facturés : les tâches qui reçoivent ANTHROPIC_API_KEY (sous le nom
 # HARNESS_ANTHROPIC_API_KEY ; hors d'elles, ni l'agent ni la suite ne la voient),
