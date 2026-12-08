@@ -264,3 +264,26 @@ def test_login_screen(browser, tmp_path):
         page.click("#btn-new")
         expect(page.locator("#input")).to_be_enabled()
         page.close()
+
+
+def test_privacy_hint_only_before_first_message(browser, tmp_path):
+    text = "Évitez de coller des données personnelles réelles : anonymisez vos exemples."
+    with server(tmp_path) as url:
+        page = new_page(browser, url)
+        hint = page.locator("#privacy-hint")
+        expect(page.locator("#btn-new")).to_be_visible()
+        expect(hint).to_be_hidden()
+        page.click("#btn-new")
+        expect(hint).to_be_visible()
+        expect(hint).to_have_text(text)
+        assert hint.bounding_box()["y"] > page.locator("#input").bounding_box()["y"]
+        send(page, "Je veux suivre mes concurrents")
+        expect(hint).to_be_hidden()
+        expect(page.locator("#level-badge")).to_have_text("POC")
+        expect(page.locator("#streaming")).to_have_count(0)
+        page.reload()
+        expect(page.locator("#level-badge")).to_have_text("POC")
+        expect(hint).to_be_hidden()
+        page.click("#btn-new")
+        expect(hint).to_be_visible()
+        page.close()

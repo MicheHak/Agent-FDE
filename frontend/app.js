@@ -168,6 +168,8 @@ function renderComposer() {
   $("input").disabled = !enabled;
   $("btn-send").disabled = !enabled;
   $("input").placeholder = PLACEHOLDERS[phase] || "";
+  // Minimisation des données (spec 08) : rappel tant qu'aucun message n'a été envoyé.
+  $("privacy-hint").hidden = !state.current || !!activeStream() || state.current.chat.some((m) => m.role === "user");
 }
 
 function renderStepper(phase) {

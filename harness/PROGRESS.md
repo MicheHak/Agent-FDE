@@ -25,3 +25,4 @@
 - **[E9]** Retouches d'examen : inapplicables, docker.sock toujours refusé ; case laissée non cochée. test_deploy 7/7, compose config OK. Action humaine : voir BUGS (accès Docker, image alpine).
 - **[E9]** Retouches d'examen (2e rapport) : docker.sock toujours refusé, non cochée. test_deploy 7/7, compose config OK (.env temporaire). Action humaine requise (BUGS) ; sans elle, passer à E13.
 - **[E13a]** E9 toujours bloquée (docker.sock refusé) ; E13 découpée en a-g. docs/securite.md (M1-M11) + test_securite (preuves vérifiées) — tests : 217/217 verts, ruff propre. Texte anti-données personnelles absent du front : E13b.
+- **[E13b]** E9 toujours bloquée (docker.sock refusé). Rappel #privacy-hint sous la saisie tant que le projet n'a aucun message — e2e 14/14 (nouveau test rouge avant), 217/217, ruff propre.
