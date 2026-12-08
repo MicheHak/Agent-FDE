@@ -1,0 +1,266 @@
+"""Scénarios E1 à E10 du front (mode démo), exécutés dans un vrai navigateur."""
+
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from contextlib import contextmanager
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.e2e
+
+ROOT = Path(__file__).resolve().parents[2]
+# Captures d'écran réécrites seulement sur demande : FDE_CAPTURES=docs/captures
+CAPTURES = os.environ.get("FDE_CAPTURES")
+
+
+@contextmanager
+def server(data_dir: Path, **env: str):
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    environ = {
+        **os.environ,
+        "FDE_FAKE_LLM": "1",
+        "ACCESS_PASSWORD": "",
+        "DATA_DIR": str(data_dir),
+        "FRONTEND_DIR": str(ROOT / "frontend"),
+        **env,
+    }
+    command = [sys.executable, "-m", "uvicorn", "app.main:app", "--app-dir", str(ROOT / "backend")]
+    process = subprocess.Popen([*command, "--port", str(port)], env=environ, stdout=subprocess.DEVNULL)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        for _ in range(100):
+            try:
+                opener.open(f"{url}/api/health", timeout=1)
+                break
+            except OSError:
+                time.sleep(0.1)
+        yield url
+    finally:
+        process.terminate()
+        process.wait(timeout=10)
+
+
+@pytest.fixture(scope="module")
+def browser():
+    # Repli sur le node et le Chrome du système si ceux de Playwright sont inutilisables.
+    if shutil.which("node"):
+        os.environ.setdefault("PLAYWRIGHT_NODEJS_PATH", shutil.which("node"))
+    from playwright.sync_api import Error, sync_playwright
+
+    with sync_playwright() as playwright:
+        try:
+            instance = playwright.chromium.launch()
+        except Error:
+            instance = playwright.chromium.launch(channel="chrome")
+        yield instance
+        instance.close()
+
+
+@pytest.fixture(scope="module")
+def app_url(tmp_path_factory):
+    with server(tmp_path_factory.mktemp("data")) as url:
+        yield url
+
+
+# Politique de sécurité posée par Caddy en production (spec 08).
+CSP = re.search(r'Content-Security-Policy "([^"]+)"', (ROOT / "specs/reference/Caddyfile").read_text())[1]
+
+
+def _with_csp(route) -> None:
+    response = route.fetch()
+    route.fulfill(response=response, headers={**response.headers, "content-security-policy": CSP})
+
+
+def new_page(browser, url: str, width: int = 1400, height: int = 900):
+    page = browser.new_page(viewport={"width": width, "height": height})
+    page.errors = []
+    page.on("pageerror", lambda error: page.errors.append(str(error)))
+    page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" else None)
+    page.route(f"{url}/", _with_csp)
+    page.goto(url)
+    return page
+
+
+@pytest.fixture(scope="module")
+def page(browser, app_url):
+    instance = new_page(browser, app_url)
+    yield instance
+    instance.close()
+
+
+def expect(target):
+    from playwright.sync_api import expect as playwright_expect
+
+    return playwright_expect(target)
+
+
+def capture(page, name: str) -> None:
+    if CAPTURES:
+        page.screenshot(path=str(ROOT / CAPTURES / f"{name}.png"))
+
+
+def send(page, message: str) -> None:
+    expect(page.locator("#input")).to_be_enabled()
+    page.fill("#input", message)
+    page.press("#input", "Enter")
+
+
+def test_e1_new_project(page):
+    page.click("#btn-new")
+    expect(page.locator("#chat-inner")).to_contain_text("Forward Deployed Engineer")
+    expect(page.locator("#input")).to_be_enabled()
+    expect(page.locator("#input")).to_have_attribute("placeholder", "Votre réponse…")
+    expect(page.locator(".banner")).to_have_text("Mode démonstration : réponses simulées.")
+    capture(page, "accueil")
+
+
+def test_e2_streaming_and_level(page):
+    send(page, "Je veux suivre mes concurrents")
+    body = page.locator("#streaming .body")
+    expect(body).to_contain_text("Merci")
+    partial = len(body.inner_text())
+    expect(page.locator("#input")).to_be_disabled()
+    capture(page, "flux")
+    expect(page.locator("#level-badge")).to_have_text("POC")
+    expect(page.locator("#streaming")).to_have_count(0)
+    assert partial < len(page.locator(".msg.assistant").last.inner_text())
+
+
+def test_e3_build_starts(page):
+    send(page, "Une personne, chaque semaine")
+    expect(page.locator("#chat-inner")).to_contain_text("Validez-vous")
+    send(page, "Je valide")
+    expect(page.locator(".msg.system")).to_contain_text("Brief validé — construction du dossier lancée")
+    expect(page.locator("#stepper li.current")).to_contain_text("Construction")
+    expect(page.locator("#input")).to_have_attribute("placeholder", "Construction en cours…")
+    expect(page.locator("#file-list button").first).to_be_visible(timeout=10_000)
+    capture(page, "construction")
+
+
+def test_e4_dossier_ready(page):
+    expect(page.locator("#chat-inner")).to_contain_text("Dossier prêt.", timeout=30_000)
+    expect(page.locator("#btn-download")).to_be_enabled()
+    expect(page.locator("#level-reason")).to_have_text("Démonstration")
+    expect(page.locator("#chat-inner")).to_contain_text("À compléter par vous")
+    expect(page.locator(".msg.assistant pre").last).to_be_in_viewport()
+    expect(page.locator("#session-list .dot.done")).to_have_count(1)
+    capture(page, "pret")
+
+
+def test_e5_mermaid_preview(page):
+    button = page.locator('#file-list button[data-path="docs/02-process-mapping.md"]')
+    button.click()
+    expect(page.locator("#preview")).to_be_visible()
+    expect(page.locator("#preview-body svg").first).to_be_visible(timeout=15_000)
+    capture(page, "apercu")
+    page.keyboard.press("Escape")
+    expect(page.locator("#preview")).to_be_hidden()
+    expect(button).to_be_focused()
+
+
+def test_e6_download(page):
+    with page.expect_download() as info:
+        page.click("#btn-download")
+    assert info.value.suggested_filename == "veille-concurrentielle.zip"
+    assert Path(info.value.path()).stat().st_size > 0
+
+
+def test_e7_reload_keeps_state(page):
+    url, chat = page.url, page.locator("#chat-inner").inner_text()
+    page.reload()
+    expect(page.locator("#btn-download")).to_be_visible()
+    expect(page.locator("#level-badge")).to_have_text("POC")
+    assert page.url == url and re.search(r"#/s/\w+$", url)
+    expect(page.locator("#chat-inner")).to_have_text(chat, use_inner_text=True)
+    assert page.errors == []
+
+
+def test_e8_no_script_injection(page):
+    page.click("#btn-new")
+    expect(page.locator("#stepper li.current")).to_contain_text("Découverte")
+    send(page, '<img src=x onerror="window.__xss=1">')
+    expect(page.locator("#level-badge")).to_have_text("POC")
+    expect(page.locator(".msg.user img")).to_have_count(1)
+    assert page.evaluate("window.__xss") is None
+
+
+def test_e9_mobile_drawers(browser, app_url):
+    page = new_page(browser, app_url, width=390, height=780)
+    expect(page.locator("#session-list li").first).to_be_attached()
+    expect(page.locator("#sidebar")).to_be_hidden()
+    expect(page.locator("#panel")).to_be_hidden()
+    assert page.evaluate("document.documentElement.scrollWidth") <= 390
+    capture(page, "mobile")
+    page.click("#btn-sidebar")
+    expect(page.locator("#sidebar")).to_be_visible()
+    capture(page, "mobile-projets")
+    page.click("#btn-panel")
+    expect(page.locator("#panel")).to_be_visible()
+    expect(page.locator("#sidebar")).to_be_hidden()
+    page.mouse.click(10, 400)
+    expect(page.locator("#panel")).to_be_hidden()
+    page.close()
+
+
+def test_e10_modification(page):
+    page.locator("#session-list .open:has(.dot.done)").click()
+    expect(page.locator("#input")).to_have_attribute("placeholder", "Demander une modification du dossier…")
+    send(page, "Ajoute un résumé hebdomadaire")
+    expect(page.locator("#stepper li.current")).to_contain_text("Construction")
+    expect(page.locator("#stepper li.current")).to_contain_text("Dossier prêt", timeout=30_000)
+    expect(page.locator('#file-list button[data-path="CHANGELOG.md"]')).to_be_visible()
+
+
+def test_delete_asks_confirmation(page):
+    items = page.locator("#session-list .session-item")
+    count = items.count()
+    items.first.locator(".delete").click()
+    expect(page.locator("#confirm")).to_be_visible()
+    page.click("#btn-confirm-cancel")
+    expect(items).to_have_count(count)
+    items.first.locator(".delete").click()
+    page.click("#btn-confirm-ok")
+    expect(items).to_have_count(count - 1)
+
+
+def test_build_error_offers_resume(browser, tmp_path):
+    with server(tmp_path, MAX_BUILD_TURNS="1") as url:
+        page = new_page(browser, url)
+        page.click("#btn-new")
+        for message in ("Besoin", "Détails", "Je valide"):
+            send(page, message)
+        expect(page.locator("#error-alert")).to_be_visible(timeout=30_000)
+        expect(page.locator("#stepper li.failed")).to_have_count(1)
+        expect(page.locator("#btn-resume")).to_be_visible()
+        expect(page.locator("#input")).to_be_disabled()
+        capture(page, "erreur")
+        page.click("#btn-reopen")
+        expect(page.locator("#chat-inner")).to_contain_text("Entretien rouvert.")
+        expect(page.locator("#input")).to_be_enabled()
+        page.close()
+
+
+def test_login_screen(browser, tmp_path):
+    with server(tmp_path, ACCESS_PASSWORD="secret", ANTHROPIC_API_KEY="") as url:
+        page = new_page(browser, url)
+        expect(page.locator("#login")).to_be_visible()
+        page.fill("#password", "faux")
+        page.click("#login-form button")
+        expect(page.locator("#login-error")).to_have_text("Mot de passe requis ou incorrect.")
+        page.fill("#password", "secret")
+        page.click("#login-form button")
+        expect(page.locator("#login")).to_be_hidden()
+        expect(page.locator(".banner")).to_contain_text("Modèle introuvable")
+        page.click("#btn-new")
+        expect(page.locator("#input")).to_be_enabled()
+        page.close()

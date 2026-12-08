@@ -17,3 +17,4 @@
 - **[E5]** discovery.py, build.py (start/cancel vides pour E6) — tests : 173/173 verts, ruff check et format propres. Verrou par session laissé à E7 ; champ de log project_level.
 - **[E6]** build.py complet ; cancel et reopen asynchrones — tests : 187/187 verts, ruff check et format propres. E7 : en file d'attente, phase encore done/error (voir PROGRESS racine).
 - **[E7]** main.py (REST, SSE, zip, lifespan), tests API/SSE, couverture min 80 — tests : 206/206 verts, couverture 99 %, ruff propre ; health/config vérifiés au curl. Démo sans DemoClient jusqu'à E8.
+- **[E8]** Front web (index, styles, app.js, vendor), DemoClient, e2e E1-E10 + captures — tests : 207/207 verts, e2e 13/13 (Chrome système), ruff propre. test_api attend désormais DemoClient.

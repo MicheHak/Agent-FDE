@@ -12,7 +12,7 @@
 | 5 | Moteur Découverte | [x] | 2026-12-08 | `etape-05` |
 | 6 | Moteur Construction | [x] | 2026-12-08 | `etape-06` |
 | 7 | API REST et SSE | [x] | 2026-12-08 | `etape-07` |
-| 8 | Front web | [ ] | | |
+| 8 | Front web | [x] | 2026-12-08 | `etape-08` |
 | 9 | Docker, CI, sauvegarde | [ ] | | |
 | 10 | Essai réel (clé API) | [ ] | | |
 | 11 | Évaluations d'entretien | [ ] | | |
@@ -52,10 +52,17 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - API : `create_app()` porte l'état en mémoire (verrous, tours, échecs de connexion) ; `/docs` et `/openapi.json` sont désactivés ; un corps de requête invalide donne 400 (et non 422).
 - Une reprise ou une modification passe la session en `building` dès la réponse 202, même en file d'attente. La demande de modification n'entre dans `chat_log` qu'au démarrage de la tâche : un redémarrage pendant l'attente la perd.
 - La suppression annule aussi le tour d'entretien en cours, pour qu'il ne recrée pas le dossier.
-- Mode démo jusqu'à l'étape 8 : `FakeClient` sans script (`DemoClient` pas encore écrit) ; l'API démarre sans appel réel, mais un message répond par une erreur.
+- Mode démo : `DemoClient` ralentit aussi le texte d'entretien (30 ms par morceau) pour que le flux soit visible.
+- Front : chaque projet de la liste a un bouton « × » ; le message d'accueil reste affiché en tête de conversation ; l'en-tête compte les tokens d'entrée avec le cache.
+- Front : les diagrammes Mermaid (SVG assaini par Mermaid en mode `strict`) sont insérés sans repasser par DOMPurify.
+- Captures de `docs/captures/` régénérées avec `FDE_CAPTURES=docs/captures pytest -m e2e`.
+- `playwright==1.65.3` ajouté à `requirements-dev.txt`. Les tests e2e appliquent la CSP de `specs/reference/Caddyfile` à la page.
 
 ## Écarts aux specs
 
+- Étape 8 : `playwright install --with-deps chromium` non exécuté jusqu'au bout (le node de Playwright demande `libatomic`, et son hôte de téléchargement n'est pas autorisé). Les tests e2e utilisent le node et le Google Chrome du système en repli.
+- Étape 8 : `marked` 18 n'a plus de `marked.min.js` ; build UMD `lib/marked.umd.min.js` repris sous ce nom.
+- Étape 8 : captures comparées à la maquette par l'agent ; la recette visuelle humaine reste à faire.
 - `make` n'étant pas installé, le `Makefile` n'a pas été exécuté ; ses commandes `install`, `lint` et `test` l'ont été à la main.
 - Logs `discovery.level` et `discovery.build_started` : le champ `level` de la spec 09 est nommé `project_level`, `level` étant déjà la sévérité de chaque ligne JSON.
 - Restauration après erreur : copie complète de `messages` au lieu de `del messages[n_msg:]`, qui laisserait le texte ajouté au dernier message après une réouverture.

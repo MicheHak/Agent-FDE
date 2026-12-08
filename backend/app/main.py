@@ -67,8 +67,7 @@ def _setup_models(app: FastAPI) -> asyncio.Task | None:
     if demo_mode():
         from app import fake_llm
 
-        # Client sans script en attendant DemoClient (étape 8) : aucun appel réel.
-        llm.set_client(fake_llm.FakeClient([]))
+        llm.set_client(fake_llm.DemoClient())
         return None
     if config.FDE_FAKE_LLM == "1":
         log(logger, "app.demo_ignored", level=logging.WARNING)

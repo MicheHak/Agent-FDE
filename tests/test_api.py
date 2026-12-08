@@ -9,7 +9,7 @@ import pytest
 from api_helpers import BRIEF, api, build_script, interview_script, new_id, script, send, wait_build
 
 from app import build, config, llm, storage
-from app.fake_llm import FakeClient
+from app.fake_llm import DemoClient, FakeClient
 from app.main import create_app
 
 PRICES = ("INPUT", "OUTPUT", "CACHE_READ", "CACHE_WRITE")
@@ -271,7 +271,7 @@ async def test_lifespan_without_key_and_in_demo_mode(monkeypatch, root_logging):
     monkeypatch.setattr(config, "FDE_FAKE_LLM", "1")
     async with app.router.lifespan_context(app):
         assert app.state.models_ok is None
-        assert isinstance(llm.get_client(), FakeClient)
+        assert isinstance(llm.get_client(), DemoClient)
 
 
 async def test_static_files_do_not_hide_api(monkeypatch, tmp_path):
