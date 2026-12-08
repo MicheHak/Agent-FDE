@@ -1,0 +1,22 @@
+# Fins de ligne du MOTEUR — ce fichier voyage avec le kit, et c'est voulu.
+#
+# Un `.gitattributes` posé dans un dossier s'applique à ce dossier et à tout ce
+# qu'il contient : celui-ci protège donc le harness SANS toucher aux règles du
+# dépôt d'accueil, quelles qu'elles soient.
+#
+# Sans lui : `core.autocrlf=true` (le réglage par défaut d'un poste Windows)
+# rend les scripts en CRLF au premier clone frais, `#!/usr/bin/env bash\r`
+# échoue en « bad interpreter », et RIEN ne tourne — ni lint.sh, ni selftest.sh,
+# ni la boucle. La panne est totale, silencieuse, et différée de plusieurs
+# semaines : elle frappe le collègue qui clone, pas celui qui a commité.
+#
+# Le correctif avait été appliqué au dépôt du moteur mais ne voyageait pas avec
+# le kit — un projet d'accueil sans `.gitattributes` le repayait intégralement.
+*.sh  text eol=lf
+*.py  text eol=lf
+
+# Le manifeste de la règle 3 aussi : rendu en CRLF par un checkout Windows du
+# dépôt d'ACCUEIL, ses chemins gardaient un `\r` résiduel et tout le moteur
+# passait pour « (supprimé) » au préflight (faux positif intégral, 02/08).
+# loop.sh et lint.sh strippent désormais le `\r` — ceinture ET bretelles.
+ENGINE.manifest text eol=lf

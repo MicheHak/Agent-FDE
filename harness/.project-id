@@ -1,0 +1,5 @@
+# Nom du dossier du projet d'accueil au moment de l'installation.
+# Sert UNIQUEMENT à reconnaître un dossier harness copié depuis un AUTRE
+# projet. Ce n'est PAS un libellé — PROJECT_NAME (project.sh) l'est, et se
+# renomme librement, notamment en git worktree. Ne pas éditer.
+agent-fde

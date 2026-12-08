@@ -1,0 +1,53 @@
+# Empreintes du MOTEUR, posées par « init.sh --export ». Ne pas éditer.
+#
+# LA PRÉSENCE DE CE FICHIER SIGNIFIE : CETTE INSTALLATION EST UNE COPIE.
+# Le moteur ne se corrige qu'à sa SOURCE (règle 3). Corrigé ici, un
+# changement se perd au prochain portage et diverge en silence.
+# Marche à suivre : porter le changement à la source, y rejouer
+# lint.sh puis selftest.sh, et redéployer par init.sh --export.
+#
+# source  : /home/agent/harness-loop
+# remote  : https://github.com/MicheHak/harness-loop.git
+# version : 2.12.0+ge75a1cc
+41760bbfb0e41b6c2840268bb35edccf19297658e7b49b91eb9ad30abc78fcc9  loop.sh
+ee339771f4dd04b1f536aa0dace36d2e685224a6157ec2522a7feb6439df6b29  parallel.sh
+3701f7f96577df8a1bdf79722195197538cf99ad3c16c1b3ed8efeda209ed1fd  digest.py
+71d8dbd030348ada66a05c7e270e64139b4b056c061c89d95fbd5f842e10adf0  report.py
+7e132a26e1c6e2c646d244a604464c676886e50551b456739d54e9ff0e019335  report-test.py
+4d809a67814071ba5e8f32eaba776184eeb71f453f4d9b9fc3a657795df5ae4b  egress-proxy.py
+bea92191ddbcf1f59962102d50b37c76be94fa51d0dc918a0c41e42b83ff7b01  init.sh
+e1056a4b4bce4df7b17dc7ec20e3b4ffc3260057ec931a4a4fa8f1d3da45f021  lint.sh
+2e130a926f6ef014ecba498b8f56ca6dedc2b5f268409e4dda5184703bf60c6c  fake-agent.sh
+49baaae8c7b0eeb757e1d654677c94c590f1009bd9951fa81ef0f0284277be4e  selftest.sh
+65ec1d24c4ffbfcaa12eae772461ecfc3291d595c1fa16c44a75701c8673ecce  regression-tests.sh
+9d8ca91c952d974eff74a54dacb8bb7a5545249b8a7b350d18de2d03674c9a92  monitor-selftest.cjs
+8d818b63ee9745947755c8224d920acd4448fbe689465a05e0927acbf86687e1  monitor-server.py
+d345a56b137cc0054b05c9e858ad78b40e7b9f2a9fbf062c0e434d9990600a68  monitor-server-test.py
+42c57a5709ba1bdf36d7e947f0b652a95a38ade609f76e3515791e9ad255b224  harness-monitor.html
+d6a26e298a031317aefef36a2e376e7767de570f84a3fc454ffc1ca4d9dd7e53  README.md
+7d5dcc6e05289f9dbbde99b9d1667f2ed74ed0c3e1f67a419206746be4232013  MANUAL.md
+018a6075ae21f4592954de5183e0597e775f05f32a9a93a53e396f86fb0c159c  PORTAGE.md
+f50df0d96a87acf4fffda8ba1d6e1e35ba3aa547f3d89030b73c805ed0e26acc  CHANGELOG.md
+b62346f061c184e551fa302b755894291995a793ff72b3c510b5155e8dbecfd5  SECURITY.md
+5a28f18917793517e7a62be8f44819f98a13f82ab00e548539b7d7d269c4272d  LICENSE
+85ea5aa528d90d48898c19765901b2ec7937bf5515c0b5fcaa5c0761c4194696  VERSION
+1558f783815b5031108b5dad5af15a423ded03639bd2199aa4486ad4c41d13ac  .gitattributes
+481a1bd63aaaa9861717f25768805d4217562ac87839dee00f0f27e257c38602  templates/BUGS.md
+550ed437447ea5eada0fb19e65e785e5312471fe2375f98347ab1cd0b6d2c7fb  templates/CLAUDE.md
+92ddcc0b7b3301ccd523f373ec6df0e043833131870bb5fd6a258cc097bb7c84  templates/commands/finish-harness-campaign.md
+d8d1be2d426432b80d425bc5930822ef7195b280941d7b4fb1ba566040d621d2  templates/commands/harness-parallel.md
+e119aae31b1123250dab3c49c2326ba20bbba20b7948c3c2f166cda9716b08b4  templates/commands/harness-reset.md
+b3c0696b0618b785ba78d23f1a52e992b90d4eca7b1e112c99363cb08129c20a  templates/commands/harness-status.md
+bf9995fda01cbf072a85da5e3114193344878e79d726c285527b50d893323db6  templates/commands/harness-update.md
+7c67a54aa1c085895fa278ee14b6e50bcfe34643da4041afe54f2b7bf31f2ada  templates/commands/new-harness-campaign.md
+c106c93870c3762c8f2a0f116b4ecc02044d14b27b764053f639650d8bd71aa4  templates/commands/prepare-plan-to-harness-loop.md
+d5e581f236ef5dabbc5ed939f6755d83f06853040aaa3617ac1caaca1b4839aa  templates/commands/start-harness-loop.md
+729392eb0cd428639a4ab1e5e48c8aca8fc70c0dd74be10de900eea4ddaea07d  templates/commands/stop-harness-loop.md
+5d66ef3c2306a0fa24823fef93cb1771ee002821fdb623708af6401e34953082  templates/DECISIONS.md
+71e0151acbfc38c6c2ae6cd29f666885a6b5c6a1a1e9246a0a7b599866595d11  templates/PROGRESS.md
+9e9227cd020ff2d62e7fd0b9dbe39a508255d4b50382168c33ca9511d80a105a  templates/prompt.md
+5a6194308f6b7abf02c5908e5003da73b0b0898a2b8c83eb35296c9ba060e3c2  templates/SPEC.md
+9a1191ee07d5acb765e1a938f0342f81e64578738fdfcb2d596de16e493055e0  templates/TODO.md
+68f79c15e7b673cf8fdf54a60cc536c4372ec902edfeac05340ea13044d18b56  ci/github-actions.yml
+514791f8f8af57dc414206cb4a81b99bf32cdee46a80103fec41175ff40a3078  assets/chatgpt.svg
+5f91baa12b107f1bc9024a6c6e8c46bb0c0b33b9894b06040c91c2985e463f28  assets/claude.svg
