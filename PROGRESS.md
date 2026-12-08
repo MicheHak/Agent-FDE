@@ -78,6 +78,7 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - Étape 11 : en attente de clé. Aucune évaluation d'entretien exécutée ; la partie réalisable sans clé est reportée à l'étape 13.
 - Étape 12 : en attente de clé. Aucune évaluation de dossier exécutée ; la partie réalisable sans clé (`evals/run_dossier_evals.py`) est reportée à l'étape 13.
 - Étape 9, retouche d'examen 1/3 (2026-12-08) : fondée mais inapplicable, `docker version` répond encore `permission denied`. Étape laissée non cochée. Seuls `tests/test_deploy.py` (7/7) et `docker compose config -q` ont été rejoués. Les fichiers de l'étape sont dans le commit `25ef887` (le rapport a examiné `a9a685c`, de l'étape 12). La sauvegarde demande aussi l'image `alpine`, absente des images autorisées.
+- Étape 9, retouche d’examen 1 du second rapport (2026-12-08) : même blocage (`docker version` : `permission denied`). Rien à corriger depuis le dépôt ; étape laissée non cochée jusqu’à l’action humaine (accès Docker, image `alpine`).
 
 ## Réglages des prompts
 

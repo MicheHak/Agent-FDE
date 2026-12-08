@@ -23,3 +23,4 @@
 - **[E11]** En attente de clé : aucune évaluation exécutée, part sans clé reportée à E13. Case cochée (consigne TODO). E9 toujours bloquée (docker.sock refusé) — tests : 214/214 verts, ruff propre.
 - **[E12]** En attente de clé : aucune évaluation exécutée, part sans clé reportée à E13. Case cochée (consigne TODO). E9 toujours bloquée (docker.sock refusé) — tests : 214/214 verts, ruff propre.
 - **[E9]** Retouches d'examen : inapplicables, docker.sock toujours refusé ; case laissée non cochée. test_deploy 7/7, compose config OK. Action humaine : voir BUGS (accès Docker, image alpine).
+- **[E9]** Retouches d'examen (2e rapport) : docker.sock toujours refusé, non cochée. test_deploy 7/7, compose config OK (.env temporaire). Action humaine requise (BUGS) ; sans elle, passer à E13.
