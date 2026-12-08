@@ -31,7 +31,7 @@
 - [x] **[E3]** Réaliser l'étape 3 « Blueprints et validateur » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-03: Blueprints et validateur »
 - [x] **[E4]** Réaliser l'étape 4 « Client LLM et faux client » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-04: Client LLM et faux client »
 - [x] **[E5]** Réaliser l'étape 5 « Moteur Découverte » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-05: Moteur Découverte »
-- [ ] **[E6]** Réaliser l'étape 6 « Moteur Construction » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-06: Moteur Construction »
+- [x] **[E6]** Réaliser l'étape 6 « Moteur Construction » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-06: Moteur Construction »
 - [ ] **[E7]** Réaliser l'étape 7 « API REST et SSE » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-07: API REST et SSE »
 - [ ] **[E8]** Réaliser l'étape 8 « Front web » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-08: Front web »
 - [ ] **[E9]** Réaliser l'étape 9 « Docker, CI, sauvegarde » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-09: Docker, CI, sauvegarde »

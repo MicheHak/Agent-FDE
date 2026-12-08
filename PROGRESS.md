@@ -10,7 +10,7 @@
 | 3 | Blueprints et validateur | [x] | 2026-12-08 | `etape-03` |
 | 4 | Client LLM et faux client | [x] | 2026-12-08 | `etape-04` |
 | 5 | Moteur Découverte | [x] | 2026-12-08 | `etape-05` |
-| 6 | Moteur Construction | [ ] | | |
+| 6 | Moteur Construction | [x] | 2026-12-08 | `etape-06` |
 | 7 | API REST et SSE | [ ] | | |
 | 8 | Front web | [ ] | | |
 | 9 | Docker, CI, sauvegarde | [ ] | | |
@@ -45,7 +45,10 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - `validate_brief` cumule les erreurs de schéma (10 au plus) et les règles B1 à B4 : sinon B2 ne serait jamais signalée en `poc` (le schéma exige déjà 2 cas).
 - `set_level` avec un niveau hors liste renvoie un `tool_result` en erreur, sans rien enregistrer.
 - `discovery_turn` ne prend pas de verrou : le verrou par session sera posé par l'API (étape 7).
-- `build.cancel(session_id)` est créé vide avec `build.start` (nécessaire à `reopen`), à compléter à l'étape 6.
+- `build.cancel` est asynchrone (il attend la fin de la tâche), donc `discovery.reopen` l'est aussi.
+- `build.start` lève `build.BuildConflict` si une construction est en cours (409 à brancher à l'étape 7).
+- La phase ne passe à `building` qu'au démarrage de `run_build` : en file d'attente, une reprise ou une modification garde `error` ou `done`. À traiter à l'étape 7 (vue renvoyée en 202).
+- Les échecs par budget ou nombre de tours sont journalisés en `build.error` (`error` = `token_budget` ou `max_turns`).
 
 ## Écarts aux specs
 

@@ -116,8 +116,8 @@ def launch_build(session: dict, brief: dict) -> None:
     build.start(session["id"])
 
 
-def reopen(session: dict) -> None:
-    build.cancel(session["id"])
+async def reopen(session: dict) -> None:
+    await build.cancel(session["id"])
     session["phase"] = "discovery"
     session["error"] = None
     session["chat_log"].append({"role": "system", "text": REOPEN_NOTE})

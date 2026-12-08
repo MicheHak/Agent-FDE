@@ -15,3 +15,4 @@
 - **[E3]** blueprints.py (V1-V13), fake_llm.demo_dossier_files, finalize branché — tests : 125/125 verts, ruff check et format propres. Minimums répétés dans chaque bloc de render().
 - **[E4]** llm.py, prompts.py, FakeClient — tests : 144/144 verts, ruff check et format propres. on_text synchrone ; DemoClient pas encore écrit.
 - **[E5]** discovery.py, build.py (start/cancel vides pour E6) — tests : 173/173 verts, ruff check et format propres. Verrou par session laissé à E7 ; champ de log project_level.
+- **[E6]** build.py complet ; cancel et reopen asynchrones — tests : 187/187 verts, ruff check et format propres. E7 : en file d'attente, phase encore done/error (voir PROGRESS racine).

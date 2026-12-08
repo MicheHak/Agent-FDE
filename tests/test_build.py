@@ -1,0 +1,278 @@
+import asyncio
+import json
+from pathlib import Path
+
+import anthropic
+import pytest
+
+from app import blueprints, build, config, llm, prompts, storage, tools
+from app.fake_llm import FakeClient, demo_dossier_files, msg, text, tool
+
+BRIEF = json.loads((Path(__file__).parents[1] / "specs/examples/brief-poc.json").read_text(encoding="utf-8"))
+SUMMARY = {
+    "resume": "Agent de veille.",
+    "a_completer_par_le_client": ["La clé API"],
+    "commandes_deploiement": ["docker compose up -d"],
+}
+
+
+def new_building_session():
+    session = storage.new_session()
+    session.update(brief=BRIEF, level="poc", phase="building")
+    target = storage.out_dir(session["id"]) / tools.SERVER_MANAGED
+    target.parent.mkdir(parents=True)
+    target.write_text(json.dumps(BRIEF), encoding="utf-8")
+    tools.set_file(session, tools.SERVER_MANAGED, target.stat().st_size)
+    storage.save(session)
+    return session
+
+
+def writes():
+    return [
+        tool("write_file", {"path": path, "content": content})
+        for path, content in demo_dossier_files("poc").items()
+        if path != tools.SERVER_MANAGED
+    ]
+
+
+def finalize():
+    return tool("finalize", SUMMARY)
+
+
+def full_script():
+    blocks = writes()
+    return [msg(*blocks[:3]), msg(*blocks[3:6]), msg(*blocks[6:]), msg(finalize())]
+
+
+async def run(script, session=None, instruction=None):
+    session = session or new_building_session()
+    client = FakeClient(script)
+    llm.set_client(client)
+    await build.run_build(session["id"], instruction)
+    return client, storage.load(session["id"])
+
+
+def event_texts(session, kind):
+    return [e["text"] for e in session["events"] if e["type"] == kind]
+
+
+def assert_alternates(messages):
+    roles = [m["role"] for m in messages]
+    assert all(a != b for a, b in zip(roles, roles[1:], strict=False))
+
+
+async def test_full_build():
+    client, s = await run(full_script())
+    assert (s["phase"], s["error"], s["build_count"]) == ("done", None, 1)
+    assert s["summary"] == SUMMARY
+    assert s["chat_log"][-1] == {"role": "assistant", "text": build.end_message(SUMMARY)}
+    assert event_texts(s, "done") == ["Dossier validé"]
+    assert s["build_tokens"] == 4 * 150
+    assert s["prompt_versions"]["build"] == prompts.version("build-system")
+    assert_alternates(s["build_messages"])
+    call = client.calls[0]
+    assert call["model"] == config.MODEL_BUILD
+    assert call["max_tokens"] == config.BUILD_MAX_TOKENS
+    assert call["system"][0]["text"] == prompts.load("build-system") + "\n\n" + blueprints.render("poc")
+    assert call["tools"] == prompts.tools("build")
+    assert call["messages"][-1]["content"][-1]["cache_control"] == {"type": "ephemeral"}
+    assert "cache_control" not in json.dumps(s["build_messages"])
+    first = call["messages"][0]["content"][0]["text"]
+    assert first.startswith("# Brief validé\n\n```json\n")
+    assert "Construis maintenant le dossier complet" in first
+    assert "Un dossier existe déjà" not in first
+
+
+def test_end_message():
+    assert build.end_message(SUMMARY) == (
+        "**Dossier prêt.**\n\nAgent de veille.\n\n**À compléter par vous :**\n- La clé API\n\n"
+        "**Pour déployer :**\n```bash\ndocker compose up -d\n```"
+    )
+    empty = {"resume": "R", "a_completer_par_le_client": [], "commandes_deploiement": []}
+    assert build.end_message(empty) == "**Dossier prêt.**\n\nR"
+
+
+async def test_finalize_too_early():
+    _, s = await run([msg(finalize()), msg(*writes()), msg(finalize())])
+    result = s["build_messages"][2]["content"][0]
+    assert result["is_error"] is True and "README.md" in result["content"]
+    assert event_texts(s, "note")[0].startswith("Validation refusée")
+    assert s["phase"] == "done"
+
+
+async def test_message_without_tool():
+    client, s = await run([msg(text("Je\nréfléchis")), msg(*writes(), finalize())])
+    assert client.calls[1]["messages"][-1]["content"][0]["text"] == build.CONTINUE_NOTE
+    assert event_texts(s, "note") == ["Je réfléchis"]
+    assert s["phase"] == "done"
+
+
+async def test_truncated_write():
+    cut = tool("write_file", {"path": "coupe.md", "content": "x"}, id="cut")
+    kept = tool("list_files", {}, id="kept")
+    script = [
+        msg(kept, cut, stop_reason="max_tokens"),
+        msg(tool("write_file", {"path": "seul.md"}), stop_reason="max_tokens"),
+        msg(*writes(), finalize()),
+    ]
+    client, s = await run(script)
+    after_results = s["build_messages"][2]["content"]
+    assert [b["type"] for b in after_results] == ["tool_result", "text"]
+    assert after_results[0]["tool_use_id"] == "kept"
+    assert after_results[1]["text"] == build.TRUNCATED_NOTE
+    assert s["build_messages"][3]["content"] == [{"type": "text", "text": build.EMPTY_REPLY}]
+    assert s["build_messages"][4]["content"] == [{"type": "text", "text": build.TRUNCATED_NOTE}]
+    assert "coupe.md" not in [f["path"] for f in s["files"]]
+    assert s["phase"] == "done"
+
+
+async def test_max_turns(monkeypatch):
+    monkeypatch.setattr(config, "MAX_BUILD_TURNS", 2)
+    client, s = await run([msg(text("a")), msg(text("b")), msg(text("c"))])
+    assert len(client.calls) == 2
+    assert (s["phase"], s["error"]) == (
+        "error",
+        "Nombre maximal de tours atteint. Cliquez sur « Reprendre » pour continuer.",
+    )
+
+
+async def test_token_budget(monkeypatch):
+    monkeypatch.setattr(config, "MAX_BUILD_TOKENS_TOTAL", 200)
+    client, s = await run([msg(text("a")), msg(text("b")), msg(text("c"))])
+    assert len(client.calls) == 2
+    assert (s["phase"], s["error"]) == (
+        "error",
+        "Budget de tokens de la construction atteint. "
+        "Cliquez sur « Reprendre » pour continuer, ou augmentez MAX_BUILD_TOKENS_TOTAL.",
+    )
+
+
+async def test_client_exception():
+    exc = anthropic.APIConnectionError(request=None)
+    _, s = await run([exc])
+    assert (s["phase"], s["error"]) == ("error", llm.user_message(exc, "MODEL_BUILD"))
+    assert event_texts(s, "error") == [s["error"]]
+
+
+async def test_resume_after_cut():
+    session = new_building_session()
+    session.update(phase="error", error="x", build_tokens=999_999)
+    session["build_messages"] = [
+        {"role": "user", "content": [{"type": "text", "text": "lancement"}]},
+        {"role": "assistant", "content": [{"type": "tool_use", "id": "orphan", "name": "x", "input": {}}]},
+    ]
+    storage.save(session)
+    client, s = await run([msg(*writes(), finalize())], session)
+    assert [m["role"] for m in client.calls[0]["messages"]] == ["user"]
+    assert "orphan" not in json.dumps(s["build_messages"])
+    assert (s["phase"], s["error"], s["build_tokens"]) == ("done", None, 150)
+
+
+async def test_modification():
+    _, done = await run(full_script())
+    size = len(done["build_messages"])
+    client, s = await run([msg(finalize())], done, "Ajoute un canal")
+    sent = client.calls[0]["messages"]
+    assert len(sent) == size
+    assert sent[-1]["content"][0]["type"] == "tool_result"
+    assert sent[-1]["content"][-1]["text"].startswith(
+        "Demande de modification du client : Ajoute un canal\nMets à jour les fichiers concernés"
+    )
+    assert {"role": "user", "text": "Ajoute un canal"} in s["chat_log"]
+    assert "Modification demandée" in event_texts(s, "build")
+    assert (s["phase"], s["build_count"]) == ("done", 2)
+
+
+def test_compact(monkeypatch):
+    monkeypatch.setattr(config, "COMPACT_CHARS", 100)
+    messages = [{"role": "user", "content": [{"type": "text", "text": "L" * 5000}]}]
+    for n in range(8):
+        args = {"path": f"f{n}.md", "content": "c" * 500}
+        use = {"type": "tool_use", "id": str(n), "name": "write_file", "input": args}
+        result = {"type": "tool_result", "tool_use_id": str(n), "content": "r" * 3000}
+        messages.append({"role": "assistant", "content": [use]})
+        messages.append({"role": "user", "content": [result]})
+    before = json.loads(json.dumps(messages))
+    assert build.compact(messages) is True
+    assert messages[0] == before[0] and messages[-8:] == before[-8:]
+    assert messages[1]["content"][0]["input"]["content"] == (
+        "[compacté] 500 caractères écrits dans f0.md — utilise read_file pour relire."
+    )
+    assert messages[2]["content"][0]["content"] == build.COMPACTED_RESULT
+    once = json.loads(json.dumps(messages))
+    assert build.compact(messages) is False and messages == once
+    monkeypatch.setattr(config, "COMPACT_CHARS", 10**9)
+    assert build.compact(before) is False
+
+
+async def test_relaunch_with_existing_files():
+    session = new_building_session()
+    tools.execute(session, "write_file", {"path": "ancien.md", "content": "abc"})
+    storage.save(session)
+    client, _ = await run([msg(*writes(), finalize())], session)
+    first = client.calls[0]["messages"][0]["content"][0]["text"]
+    assert "Un dossier existe déjà" in first and "ancien.md  3" in first
+    assert "Construis maintenant" not in first
+
+
+class BlockingClient(FakeClient):
+    """Faux client dont les appels attendent l'ouverture de la barrière."""
+
+    def __init__(self, script):
+        super().__init__(script)
+        self.gate = asyncio.Event()
+        self.entered = asyncio.Event()
+        stream = self.messages.stream
+
+        def gated(**kwargs):
+            class Gate:
+                async def __aenter__(_):
+                    self.entered.set()
+                    await self.gate.wait()
+                    self.context = stream(**kwargs)
+                    return await self.context.__aenter__()
+
+                async def __aexit__(_, *exc):
+                    return await self.context.__aexit__(*exc)
+
+            return Gate()
+
+        self.messages.stream = gated
+
+
+async def test_queue(monkeypatch):
+    monkeypatch.setattr(config, "MAX_CONCURRENT_BUILDS", 1)
+    first, second = new_building_session(), new_building_session()
+    client = BlockingClient([msg(*writes(), finalize()), msg(*writes(), finalize())])
+    llm.set_client(client)
+    build.start(first["id"])
+    build.start(second["id"])
+    pending = list(build.tasks.values())
+    await client.entered.wait()
+    await asyncio.sleep(0)
+    waiting = storage.load(second["id"])
+    assert event_texts(waiting, "build") == ["En file d'attente (constructions simultanées : 1)"]
+    assert waiting["build_count"] == 0
+    client.gate.set()
+    await asyncio.gather(*pending)
+    assert [storage.load(s["id"])["phase"] for s in (first, second)] == ["done", "done"]
+    assert build.tasks == {}
+
+
+async def test_cancel_and_conflict():
+    session = new_building_session()
+    client = BlockingClient([])
+    llm.set_client(client)
+    build.start(session["id"])
+    task = build.tasks[session["id"]]
+    with pytest.raises(build.BuildConflict):
+        build.start(session["id"])
+    await client.entered.wait()
+    before = storage.load(session["id"])
+    await build.cancel(session["id"])
+    assert task.cancelled()
+    assert storage.load(session["id"]) == before
+    assert before["phase"] == "building"
+    await asyncio.sleep(0)
+    assert build.tasks == {}
+    await build.cancel(session["id"])  # sans tâche : sans effet

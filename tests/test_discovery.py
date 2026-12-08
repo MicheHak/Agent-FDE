@@ -163,9 +163,13 @@ async def test_at_most_six_calls(session):
 
 async def test_reopen_then_message(session, monkeypatch):
     cancelled = []
-    monkeypatch.setattr(build, "cancel", cancelled.append)
+
+    async def fake_cancel(session_id):
+        cancelled.append(session_id)
+
+    monkeypatch.setattr(build, "cancel", fake_cancel)
     await turn(session, [msg(tool("start_build", BRIEF))])
-    discovery.reopen(session)
+    await discovery.reopen(session)
     assert cancelled == [session["id"]]
     assert (session["phase"], session["error"]) == ("discovery", None)
     assert session["chat_log"][-1] == {"role": "system", "text": discovery.REOPEN_NOTE}
