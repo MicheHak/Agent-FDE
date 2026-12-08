@@ -1,0 +1,243 @@
+import json
+
+import pytest
+
+from app import blueprints, storage, tools
+from app.fake_llm import demo_dossier_files
+
+PROCESS = "docs/02-process-mapping.md"
+ARCHI = "docs/03-architecture.md"
+
+
+def write_dossier(folder, level):
+    for path, content in demo_dossier_files(level).items():
+        target = folder / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+
+
+@pytest.fixture
+def dossier(tmp_path):
+    folder = tmp_path / "dossier"
+    write_dossier(folder, "poc")
+    return folder
+
+
+def put(folder, path, content):
+    target = folder / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding="utf-8")
+
+
+def append(folder, path, content):
+    put(folder, path, (folder / path).read_text(encoding="utf-8") + content)
+
+
+def errors(folder, level="poc"):
+    return blueprints.validate(folder, level)
+
+
+def mermaid(*lines):
+    return "\n```mermaid\n" + "".join(f"{line}\n" for line in lines) + "```\n"
+
+
+def cases(*ids):
+    return "".join(json.dumps({"id": i, "input": "x", "expected_behavior": "y"}) + "\n" for i in ids)
+
+
+@pytest.mark.parametrize("level", ["poc", "equipe", "production"])
+def test_demo_dossier_is_valid(tmp_path, level):
+    assert sorted(demo_dossier_files(level)) == sorted(blueprints.required_files(level))
+    write_dossier(tmp_path / level, level)
+    assert errors(tmp_path / level, level) == []
+
+
+@pytest.mark.parametrize("content", [None, " \n\t\n"])
+def test_v1_missing_or_blank(dossier, content):
+    if content is None:
+        (dossier / "Makefile").unlink()
+    else:
+        put(dossier, "Makefile", content)
+    assert errors(dossier) == ["Fichier obligatoire manquant ou vide : Makefile"]
+
+
+def test_not_utf8(dossier):
+    (dossier / "notes.txt").write_bytes(b"\xff\xfe")
+    assert errors(dossier) == ["notes.txt : fichier non lisible en UTF-8"]
+
+
+def test_v2_single_diagram(dossier):
+    put(dossier, PROCESS, "# P\n" + mermaid("flowchart LR", "  A --> B"))
+    assert errors(dossier) == [f"{PROCESS} doit contenir les diagrammes as-is et to-be en Mermaid"]
+
+
+def test_v3_no_sequence_diagram(dossier):
+    put(dossier, ARCHI, mermaid("flowchart TD", "A-->B") + mermaid("flowchart TD", "A-->B"))
+    assert errors(dossier) == [f"{ARCHI} doit contenir un schéma d'architecture et un diagramme de séquence"]
+
+
+def test_v4_api_key_not_declared(dossier):
+    put(dossier, ".env.example", "ANTHROPIC_MODEL=x\n# ANTHROPIC_API_KEY=\n")
+    assert errors(dossier) == [".env.example doit déclarer ANTHROPIC_API_KEY"]
+
+
+@pytest.mark.parametrize(
+    "secret",
+    [
+        "sk-ant-" + "a" * 20,
+        "AKIA" + "A" * 16,
+        "-----BEGIN RSA " + "PRIVATE KEY-----",
+        "xoxb-" + "1" * 10,
+        "ghp_" + "a" * 30,
+    ],
+)
+def test_v5_secret(dossier, secret):
+    append(dossier, "docs/01-cadrage.md", f"{secret}\n")
+    assert errors(dossier) == [
+        "Secret probable dans docs/01-cadrage.md : remplace-le par une variable d'environnement"
+    ]
+
+
+@pytest.mark.parametrize("path", [".env.local", "app/.env"])
+def test_v6_env_file(dossier, path):
+    put(dossier, path, "A=1\n")
+    assert errors(dossier) == [f"Le dossier ne doit pas contenir de fichier {path}"]
+
+
+@pytest.mark.parametrize(
+    ("last_line", "message"),
+    [
+        ("{oups", "ligne 10 : JSON invalide"),
+        ("[1]", "ligne 10 : JSON invalide"),
+        ('{"input": "x", "expected_behavior": "y"}', "ligne 10 : champ id manquant"),
+        ('{"id": "z", "input": "x"}', "ligne 10 : champ expected_behavior manquant"),
+        (cases("c1").strip(), ": identifiant en double (c1)"),
+    ],
+)
+def test_v7_bad_line(dossier, last_line, message):
+    put(dossier, "evals/dataset.jsonl", cases(*(f"c{n}" for n in range(1, 10))) + last_line + "\n")
+    assert errors(dossier) == [f"evals/dataset.jsonl {message}"]
+
+
+def test_v7_not_enough_cases(dossier):
+    put(dossier, "evals/dataset.jsonl", cases(*range(9)) + "\n")
+    assert errors(dossier) == ["evals/dataset.jsonl : 9 cas, minimum 10 pour le niveau poc"]
+
+
+def test_v7_redteam(tmp_path):
+    write_dossier(tmp_path / "p", "production")
+    put(tmp_path / "p", "evals/redteam.jsonl", cases(*range(14)))
+    assert errors(tmp_path / "p", "production") == [
+        "evals/redteam.jsonl : 14 cas, minimum 15 pour le niveau production"
+    ]
+
+
+@pytest.mark.parametrize("source", ["x = 1\ndef (:\n", "x = 1\n\x00\n"])
+def test_v8_syntax_error(dossier, source):
+    put(dossier, "app/x.py", source)
+    [message] = errors(dossier)
+    assert message.startswith("Erreur de syntaxe Python dans app/x.py ligne ")
+
+
+@pytest.mark.parametrize("path", ["ci.yaml", "docker-compose.yml"])
+def test_v9_invalid_yaml(dossier, path):
+    put(dossier, path, "services: [\n")
+    [message] = errors(dossier)
+    assert message.startswith(f"{path} : YAML invalide (") and "\n" not in message
+
+
+@pytest.mark.parametrize("content", ["version: '3'\n", "services: {}\n", "- a\n"])
+def test_v9_compose_without_services(dossier, content):
+    put(dossier, "docker-compose.yml", content)
+    assert errors(dossier) == ["docker-compose.yml doit définir au moins un service"]
+
+
+def test_v9_invalid_json(dossier):
+    put(dossier, "data.json", "{")
+    [message] = errors(dossier)
+    assert message.startswith("data.json : JSON invalide (")
+
+
+@pytest.mark.parametrize(
+    ("path", "content"),
+    [
+        ("docker-compose.yml", "services:\n  app:\n    image: ${NEW_VAR:-x}\n"),
+        ("app/x.py", 'import os\nos.getenv("NEW_VAR")\n'),
+        ("app/x.py", "import os\nos.environ.get( 'NEW_VAR', '')\n"),
+        ("scripts/x.py", 'import os\nos.environ["NEW_VAR"]\n'),
+    ],
+)
+def test_v10_undeclared_variable(dossier, path, content):
+    put(dossier, path, content)
+    assert errors(dossier) == [f"Variable NEW_VAR utilisée dans {path} mais absente de .env.example"]
+
+
+def test_v10_commented_declaration_and_ignored(dossier):
+    append(dossier, ".env.example", "  # OTHER=1\n")
+    put(dossier, "app/x.py", 'import os\nos.getenv("OTHER")\nos.getenv("PATH")\n')
+    assert errors(dossier) == []
+
+
+@pytest.mark.parametrize("line", ["# TODO", "# FIXME plus tard", "...", "raise NotImplementedError()"])
+def test_v11_incomplete_code(dossier, line):
+    put(dossier, "app/sub/x.py", f"def f():\n    {line}\n    return 1\n")
+    assert errors(dossier) == ["Code incomplet dans app/sub/x.py ligne 2"]
+
+
+def test_v11_only_in_app(dossier):
+    put(dossier, "scripts/x.py", "# TODO\n")
+    assert errors(dossier) == []
+
+
+def test_v12_readme_without_compose(dossier):
+    put(dossier, "README.md", "# Projet\n")
+    assert errors(dossier) == ["README.md doit expliquer le déploiement avec docker compose"]
+
+
+@pytest.mark.parametrize(
+    ("lines", "problem"),
+    [
+        (["", "  "], "diagramme vide"),
+        (["organigramme TD"], "type de diagramme inconnu (organigramme TD)"),
+        (["flowchart LR", "subgraph A", "x-->y"], "subgraph non fermé"),
+        (["sequenceDiagram", 'A->>B: "salut'], "guillemets non fermés ligne 2"),
+        (["flowchart LR", "A[Début --> B"], "crochets ou parenthèses non fermés ligne 2"),
+        (["graph TD", "A(x --> B{y}"], "crochets ou parenthèses non fermés ligne 2"),
+    ],
+)
+def test_v13_mermaid(dossier, lines, problem):
+    put(dossier, "docs/extra.md", mermaid("flowchart LR", 'A["(ok ["] --> B') + mermaid(*lines))
+    assert errors(dossier) == [f"docs/extra.md, diagramme 2 : {problem}"]
+
+
+def test_all_errors_in_rule_order(dossier):
+    (dossier / "Makefile").unlink()
+    put(dossier, "README.md", "# P\n")
+    assert errors(dossier) == [
+        "Fichier obligatoire manquant ou vide : Makefile",
+        "README.md doit expliquer le déploiement avec docker compose",
+    ]
+
+
+def test_finalize_rejected_then_accepted():
+    session = storage.new_session()
+    session["level"] = "poc"
+    text, is_error, done = tools.execute(session, "finalize", {})
+    lines = text.split("\n")
+    assert is_error and not done
+    assert lines[0] == "Le dossier n'est pas encore conforme :"
+    total = len(blueprints.validate(storage.out_dir(session["id"]), "poc"))
+    assert total == 26  # dossier vide : une erreur V1 par fichier
+    assert len(lines) == 27
+    assert session["events"][-1]["type"] == "note"
+    assert session["events"][-1]["text"] == "Validation refusée : 26 points à corriger"
+    for path, content in demo_dossier_files("poc").items():
+        tools.execute(session, "write_file", {"path": path, "content": content})
+    assert tools.execute(session, "finalize", {}) == ("Dossier validé.", False, True)
+
+
+def test_finalize_truncates_error_list():
+    session = storage.new_session()
+    session["level"] = "production"
+    lines = tools.execute(session, "finalize", {})[0].split("\n")
+    assert len(lines) == 32 and lines[-1] == "… et 11 autres"

@@ -1,0 +1,353 @@
+"""Blueprints par niveau (resources/blueprints.json) et validateur du dossier généré."""
+
+import ast
+import json
+import re
+from functools import cache
+from pathlib import Path
+
+import yaml
+
+_RESOURCE = Path(__file__).parent / "resources" / "blueprints.json"
+
+PROCESS_DOC = "docs/02-process-mapping.md"
+ARCHI_DOC = "docs/03-architecture.md"
+COMPOSE = "docker-compose.yml"
+ENV_EXAMPLE = ".env.example"
+
+_SECRETS = re.compile(
+    r"sk-ant-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----"
+    r"|xox[baprs]-[A-Za-z0-9-]{10,}|ghp_[A-Za-z0-9]{30,}"
+)
+_DECLARED = re.compile(r"^\s*#?\s*([A-Z][A-Z0-9_]*)=", re.MULTILINE)
+_COMPOSE_VAR = re.compile(r"\$\{([A-Z][A-Z0-9_]*)")
+_PYTHON_VAR = re.compile(r"""os\.(?:getenv\(|environ\.get\(|environ\[)\s*["']([A-Z][A-Z0-9_]*)["']""")
+_IGNORED_VARS = {"PATH", "HOME", "PWD", "USER", "TZ", "HOSTNAME", "PYTHONPATH", "PORT"}
+_MERMAID_TYPES = (
+    "flowchart",
+    "graph",
+    "sequenceDiagram",
+    "stateDiagram",
+    "erDiagram",
+    "classDiagram",
+    "gantt",
+    "journey",
+    "pie",
+    "mindmap",
+    "timeline",
+)
+
+# Contenu des fichiers du dossier : chemin relatif -> texte, None si illisible en UTF-8.
+Files = dict[str, str | None]
+
+
+@cache
+def load() -> dict:
+    return json.loads(_RESOURCE.read_text(encoding="utf-8"))
+
+
+def _chain(level: str) -> list[dict]:
+    """Niveaux hérités, du plus général (poc) au niveau demandé."""
+    levels = load()["levels"]
+    chain = [levels[level]]
+    while parent := chain[0].get("extends"):
+        chain.insert(0, levels[parent])
+    return chain
+
+
+def required_files(level: str) -> list[str]:
+    return list(dict.fromkeys(f["path"] for block in _chain(level) for f in block["files"]))
+
+
+def limits(level: str) -> dict[str, int]:
+    block = load()["levels"][level]
+    return {key: block[key] for key in ("min_eval_cases", "min_redteam_cases")}
+
+
+def render(level: str) -> str:
+    """Blueprint en Markdown, ajouté au prompt système de construction."""
+    minimums = limits(level)
+    footer = [f"Minimum de cas dans evals/dataset.jsonl : {minimums['min_eval_cases']}."]
+    if minimums["min_redteam_cases"] > 0:
+        footer.append(f"Minimum de cas dans evals/redteam.jsonl : {minimums['min_redteam_cases']}.")
+    blocks = []
+    for block in _chain(level):
+        files = [f"- `{f['path']}` — {f['description']}" for f in block["files"]]
+        header = [f"### Fichiers obligatoires — niveau {block['label']}", ""]
+        blocks.append("\n".join([*header, *files, "", *footer]))
+    return "\n\n".join(blocks)
+
+
+def _read_files(output_dir: Path) -> tuple[Files, Files]:
+    """Textes stricts (None si illisible) et textes tolérants (pour la recherche de secrets)."""
+    strict: Files = {}
+    lenient: Files = {}
+    for path in sorted(output_dir.rglob("*")):
+        if path.is_symlink() or not path.is_file():
+            continue
+        rel = path.relative_to(output_dir).as_posix()
+        data = path.read_bytes()
+        lenient[rel] = data.decode("utf-8", errors="replace")
+        try:
+            strict[rel] = data.decode("utf-8")
+        except UnicodeDecodeError:
+            strict[rel] = None
+    return strict, lenient
+
+
+def _readable(files: Files, suffix: str = "") -> list[tuple[str, str]]:
+    return [(p, t) for p, t in files.items() if t is not None and p.endswith(suffix)]
+
+
+def _check_unreadable(files: Files) -> list[str]:
+    return [f"{p} : fichier non lisible en UTF-8" for p, t in files.items() if t is None]
+
+
+def _v1_required(files: Files, level: str) -> list[str]:
+    return [
+        f"Fichier obligatoire manquant ou vide : {path}"
+        for path in required_files(level)
+        if path not in files or (files[path] is not None and not files[path].strip())
+    ]
+
+
+def _mermaid_blocks(text: str) -> list[list[str]]:
+    blocks: list[list[str]] = []
+    current: list[str] | None = None
+    for line in text.split("\n"):
+        if current is None:
+            if line.strip() == "```mermaid":
+                current = []
+        elif line.strip() == "```":
+            blocks.append(current)
+            current = None
+        else:
+            current.append(line)
+    return blocks
+
+
+def _first_line(block: list[str]) -> str:
+    return next((line.strip() for line in block if line.strip()), "")
+
+
+def _v2_process(files: Files, level: str) -> list[str]:
+    text = files.get(PROCESS_DOC)
+    if text is None or len(_mermaid_blocks(text)) >= 2:
+        return []
+    return [f"{PROCESS_DOC} doit contenir les diagrammes as-is et to-be en Mermaid"]
+
+
+def _v3_architecture(files: Files, level: str) -> list[str]:
+    text = files.get(ARCHI_DOC)
+    if text is None:
+        return []
+    blocks = _mermaid_blocks(text)
+    if len(blocks) >= 2 and any(_first_line(b) == "sequenceDiagram" for b in blocks):
+        return []
+    return [f"{ARCHI_DOC} doit contenir un schéma d'architecture et un diagramme de séquence"]
+
+
+def _v4_api_key(files: Files, level: str) -> list[str]:
+    text = files.get(ENV_EXAMPLE)
+    if text is None or any(line.startswith("ANTHROPIC_API_KEY=") for line in text.split("\n")):
+        return []
+    return [f"{ENV_EXAMPLE} doit déclarer ANTHROPIC_API_KEY"]
+
+
+def _v5_secrets(files: Files, level: str) -> list[str]:
+    return [
+        f"Secret probable dans {path} : remplace-le par une variable d'environnement"
+        for path, text in _readable(files)
+        if _SECRETS.search(text)
+    ]
+
+
+def _v6_env_files(files: Files, level: str) -> list[str]:
+    errors = []
+    for path in files:
+        name = path.rsplit("/", 1)[-1]
+        if name == ".env" or (name.startswith(".env.") and name != ENV_EXAMPLE):
+            errors.append(f"Le dossier ne doit pas contenir de fichier {path}")
+    return errors
+
+
+def _check_cases(path: str, text: str, minimum: int, level: str) -> list[str]:
+    errors: list[str] = []
+    seen: set[str] = set()
+    count = 0
+    for number, line in enumerate(text.split("\n"), start=1):
+        if not line.strip():
+            continue
+        count += 1
+        try:
+            case = json.loads(line)
+        except (ValueError, RecursionError):
+            case = None
+        if not isinstance(case, dict):
+            errors.append(f"{path} ligne {number} : JSON invalide")
+            continue
+        errors += [
+            f"{path} ligne {number} : champ {field} manquant"
+            for field in ("id", "input", "expected_behavior")
+            if field not in case
+        ]
+        if "id" in case:
+            key = json.dumps(case["id"], sort_keys=True)
+            if key in seen:
+                errors.append(f"{path} : identifiant en double ({case['id']})")
+            seen.add(key)
+    if count < minimum:
+        errors.append(f"{path} : {count} cas, minimum {minimum} pour le niveau {level}")
+    return errors
+
+
+def _v7_eval_cases(files: Files, level: str) -> list[str]:
+    minimums = limits(level)
+    errors: list[str] = []
+    for path, key in (
+        ("evals/dataset.jsonl", "min_eval_cases"),
+        ("evals/redteam.jsonl", "min_redteam_cases"),
+    ):
+        text = files.get(path)
+        if text is not None and minimums[key] > 0:
+            errors += _check_cases(path, text, minimums[key], level)
+    return errors
+
+
+def _v8_python(files: Files, level: str) -> list[str]:
+    errors = []
+    for path, text in _readable(files, ".py"):
+        try:
+            ast.parse(text)
+        except SyntaxError as exc:
+            errors.append(f"Erreur de syntaxe Python dans {path} ligne {exc.lineno or 1} : {exc.msg}")
+        except (ValueError, RecursionError, MemoryError) as exc:
+            errors.append(f"Erreur de syntaxe Python dans {path} ligne 1 : {type(exc).__name__}")
+    return errors
+
+
+def _check_yaml(path: str, text: str) -> list[str]:
+    try:
+        data = yaml.safe_load(text)
+    except (yaml.YAMLError, ValueError, RecursionError) as exc:
+        problem = getattr(exc, "problem", None) or type(exc).__name__
+        return [f"{path} : YAML invalide ({problem})"]
+    if path == COMPOSE and not (isinstance(data, dict) and data.get("services")):
+        return [f"{COMPOSE} doit définir au moins un service"]
+    return []
+
+
+def _v9_data_files(files: Files, level: str) -> list[str]:
+    errors: list[str] = []
+    for path, text in _readable(files):
+        if path.endswith((".yml", ".yaml")):
+            errors += _check_yaml(path, text)
+        elif path.endswith(".json"):
+            try:
+                json.loads(text)
+            except (ValueError, RecursionError) as exc:
+                errors.append(f"{path} : JSON invalide ({exc})")
+    return errors
+
+
+def _v10_variables(files: Files, level: str) -> list[str]:
+    declared = set(_DECLARED.findall(files.get(ENV_EXAMPLE) or "")) | _IGNORED_VARS
+    errors = []
+    for path, text in _readable(files):
+        if path == COMPOSE:
+            used = _COMPOSE_VAR.findall(text)
+        elif path.endswith(".py"):
+            used = _PYTHON_VAR.findall(text)
+        else:
+            continue
+        errors += [
+            f"Variable {name} utilisée dans {path} mais absente de {ENV_EXAMPLE}"
+            for name in dict.fromkeys(used)
+            if name not in declared
+        ]
+    return errors
+
+
+def _is_incomplete(line: str) -> bool:
+    stripped = line.strip()
+    return (
+        "TODO" in line
+        or "FIXME" in line
+        or stripped == "..."
+        or stripped.startswith("raise NotImplementedError")
+    )
+
+
+def _v11_complete_code(files: Files, level: str) -> list[str]:
+    return [
+        f"Code incomplet dans {path} ligne {number}"
+        for path, text in _readable(files, ".py")
+        if path.startswith("app/")
+        for number, line in enumerate(text.split("\n"), start=1)
+        if _is_incomplete(line)
+    ]
+
+
+def _v12_readme(files: Files, level: str) -> list[str]:
+    text = files.get("README.md")
+    if text is None or "docker compose" in text:
+        return []
+    return ["README.md doit expliquer le déploiement avec docker compose"]
+
+
+def _mermaid_problems(block: list[str]) -> list[str]:
+    first = _first_line(block)
+    if not first:
+        return ["diagramme vide"]
+    if not first.startswith(_MERMAID_TYPES):
+        return [f"type de diagramme inconnu ({first[:30]})"]
+    is_flowchart = first.startswith(("flowchart", "graph"))
+    problems = []
+    if is_flowchart:
+        opened = sum(line.strip().startswith("subgraph") for line in block)
+        if opened != sum(line.strip() == "end" for line in block):
+            problems.append("subgraph non fermé")
+    for number, line in enumerate(block, start=1):
+        if line.count('"') % 2:
+            problems.append(f"guillemets non fermés ligne {number}")
+        elif is_flowchart:
+            bare = re.sub(r'"[^"]*"', "", line)
+            if any(bare.count(a) != bare.count(b) for a, b in ("[]", "()", "{}")):
+                problems.append(f"crochets ou parenthèses non fermés ligne {number}")
+    return problems
+
+
+def _v13_mermaid(files: Files, level: str) -> list[str]:
+    return [
+        f"{path}, diagramme {index} : {problem}"
+        for path, text in _readable(files, ".md")
+        for index, block in enumerate(_mermaid_blocks(text), start=1)
+        for problem in _mermaid_problems(block)
+    ]
+
+
+_RULES = (
+    _v1_required,
+    _v2_process,
+    _v3_architecture,
+    _v4_api_key,
+    _v5_secrets,
+    _v6_env_files,
+    _v7_eval_cases,
+    _v8_python,
+    _v9_data_files,
+    _v10_variables,
+    _v11_complete_code,
+    _v12_readme,
+    _v13_mermaid,
+)
+
+
+def validate(output_dir: Path, level: str) -> list[str]:
+    """Erreurs du dossier pour ce niveau ; liste vide = dossier accepté."""
+    files, lenient = _read_files(output_dir)
+    errors = _check_unreadable(files)
+    for rule in _RULES:
+        # Les secrets sont cherchés aussi dans les fichiers illisibles en UTF-8.
+        errors += rule(lenient if rule is _v5_secrets else files, level)
+    return errors

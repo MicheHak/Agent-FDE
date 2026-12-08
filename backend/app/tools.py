@@ -4,7 +4,7 @@ import logging
 import re
 from pathlib import Path
 
-from app import config, storage
+from app import blueprints, config, storage
 from app.logging_setup import log
 
 logger = logging.getLogger(__name__)
@@ -12,6 +12,7 @@ logger = logging.getLogger(__name__)
 SERVER_MANAGED = "docs/brief-valide.json"
 MAX_PATH_CHARS = 200
 MAX_READ_CHARS = 60_000
+MAX_REPORTED_ERRORS = 30
 
 
 class ToolError(Exception):
@@ -114,11 +115,24 @@ def delete_file(session: dict, args: dict) -> str:
     return f"OK — {rel} supprimé"
 
 
+def finalize(session: dict, args: dict) -> str:
+    errors = blueprints.validate(storage.out_dir(session["id"]), session["level"])
+    if not errors:
+        return "Dossier validé."
+    storage.add_event(session, "note", f"Validation refusée : {len(errors)} points à corriger")
+    log(logger, "build.finalize_rejected", session_id=session["id"], errors=len(errors))
+    lines = ["Le dossier n'est pas encore conforme :", *errors[:MAX_REPORTED_ERRORS]]
+    if len(errors) > MAX_REPORTED_ERRORS:
+        lines.append(f"… et {len(errors) - MAX_REPORTED_ERRORS} autres")
+    raise ToolError("\n".join(lines))
+
+
 _TOOLS = {
     "write_file": write_file,
     "read_file": read_file,
     "list_files": list_files,
     "delete_file": delete_file,
+    "finalize": finalize,
 }
 
 
@@ -128,7 +142,8 @@ def execute(session: dict, name: str, input: dict) -> tuple[str, bool, bool]:
     if tool is None:
         return f"Outil inconnu : {name}", True, False
     try:
-        return tool(session, input), False, False
+        # Seul un finalize accepté termine la construction.
+        return tool(session, input), False, name == "finalize"
     except (ToolError, ValueError) as exc:
         return str(exc), True, False
     except Exception as exc:
