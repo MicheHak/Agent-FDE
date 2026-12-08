@@ -67,6 +67,7 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 
 ## Écarts aux specs
 
+- Étape 10 : `scripts/smoke_real.py`, prévu « jetable, non livré », est versionné avec son test (`tests/test_smoke_real.py`) pour que les contrôles soient relisibles et rejouables ; il n'entre pas dans l'image Docker.
 - Étape 8 : `playwright install --with-deps chromium` non exécuté jusqu'au bout (le node de Playwright demande `libatomic`, et son hôte de téléchargement n'est pas autorisé). Les tests e2e utilisent le node et le Google Chrome du système en repli.
 - Étape 8 : `marked` 18 n'a plus de `marked.min.js` ; build UMD `lib/marked.umd.min.js` repris sous ce nom.
 - Étape 8 : captures comparées à la maquette par l'agent ; la recette visuelle humaine reste à faire.
@@ -82,8 +83,8 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 
 - Étape 9 : débloquée le 2026-12-08 (accès à `docker.sock` donné, image `alpine` autorisée). Bloc « Vérifier » joué : `app` healthy ; `/api/health` → `{"status":"ok","version":"1.0.0"}` ; `/api/sessions` 401 sans jeton, `[]` avec ; CSP et `X-Frame-Options: DENY` servis par Caddy ; UID 1000 ; `touch /srv/x` refusé (lecture seule) ; archive de sauvegarde produite, contenant `sessions/` (vide à ce moment ; restauration non jouée) ; en mode démo, lignes `data:` reçues une à une à travers Caddy (environ 30 ms d'écart, avec et sans compression). `.env`, `.env.test`, archives et volumes d'essai supprimés.
 
-- Étapes 10 à 12 : en attente de clé (`ANTHROPIC_API_KEY` absente). Aucune vérification réelle exécutée ; elles restent non cochées dans le tableau ci-dessus.
-- Étape 11 : en attente de clé. Aucune évaluation d'entretien exécutée ; la partie réalisable sans clé est reportée à l'étape 13.
+- Étape 10 : **bloquée** le 2026-12-08, clé fournie. `python scripts/smoke_real.py` sort en code 1 sur 3 essais sur 3, sur le seul contrôle « au plus 2 questions par message » (mesure de `specs/10` : nombre de `?` hors code et guillemets). Le premier message du modèle regroupe plusieurs questions dans chacun de ses deux points numérotés. Les autres contrôles réussissent : `check_models` (`claude-sonnet-5-5`, `claude-opus-5-5`), texte par morceaux, niveau `poc` fixé au 2e tour, ligne d'avancement en italique, `cache_read_input_tokens` > 0 au 2e appel (5 205). Hypothèse : `discovery-system.md` demande « une ou deux questions » mais illustre l'aide par « 50 demandes par jour ? 500 ? ». Les prompts ne se modifient qu'aux étapes 11 et 12 : régler à l'étape 11, puis rejouer le script et cocher l'étape 10.
+- Étape 11 : en attente de clé (état antérieur au 2026-12-08 ; clé fournie depuis). Aucune évaluation d'entretien exécutée ; la partie réalisable sans clé est reportée à l'étape 13.
 - Étape 12 : en attente de clé. Aucune évaluation de dossier exécutée ; la partie réalisable sans clé (`evals/run_dossier_evals.py`) est reportée à l'étape 13.
 - Étape 13 : accès à `docker.sock` rétabli le 2026-12-08 ; `docker compose build` réussit.
 
@@ -154,4 +155,4 @@ Checklist de `specs/13-definition-of-done.md`, déroulée le 2026-12-08. Exécut
 
 ## Consommation de tokens
 
-Aucun appel réel à l'API.
+Étape 10 (plafond 300 000) : 3 essais de 16 968, 17 331 et 17 124 tokens, soit 51 423 (entrée, sortie, lecture et écriture de cache).
