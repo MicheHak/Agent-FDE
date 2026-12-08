@@ -19,3 +19,4 @@
 - **[E7]** main.py (REST, SSE, zip, lifespan), tests API/SSE, couverture min 80 — tests : 206/206 verts, couverture 99 %, ruff propre ; health/config vérifiés au curl. Démo sans DemoClient jusqu'à E8.
 - **[E8]** Front web (index, styles, app.js, vendor), DemoClient, e2e E1-E10 + captures — tests : 207/207 verts, e2e 13/13 (Chrome système), ruff propre. test_api attend désormais DemoClient.
 - **[E9]** NON cochée : fichiers Docker/CI/sauvegarde + test_deploy livrés, 214/214, ruff propre. Vérifier bloqué (docker.sock refusé, voir BUGS). Si `docker ps` échoue encore : passer à E10.
+- **[E10]** En attente de clé : aucun appel réel, noté dans PROGRESS racine (tableau non coché). Case cochée selon SPEC critère 1. E9 toujours bloquée (docker.sock refusé) — tests : 214/214 verts, ruff propre.

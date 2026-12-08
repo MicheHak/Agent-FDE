@@ -74,6 +74,8 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 
 - Étape 9 (non cochée) : `docker compose up -d --build` échoue avec `permission denied ... /var/run/docker.sock` (l'utilisateur `agent` n'est pas dans le groupe `docker`). Aucune commande « Vérifier » qui demande le démon n'a été exécutée : build de l'image, healthcheck, en-têtes, UID, lecture seule, sauvegarde, streaming à travers Caddy. Faits : fichiers produits, `tests/test_deploy.py` et `docker compose config -q` au vert. Reprise : donner l'accès au démon, puis rejouer tout le bloc « Vérifier ».
 
+- Étapes 10 à 12 : en attente de clé (`ANTHROPIC_API_KEY` absente). Aucune vérification réelle exécutée ; elles restent non cochées dans le tableau ci-dessus.
+
 ## Réglages des prompts
 
 Aucun.
