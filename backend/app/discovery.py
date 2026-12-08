@@ -1,0 +1,251 @@
+"""Phase de découverte : tour d'entretien, validation du brief, lancement de la construction."""
+
+import copy
+import json
+import logging
+import re
+import time
+import unicodedata
+from collections.abc import Callable
+
+from jsonschema import Draft202012Validator
+
+from app import build, config, llm, prompts, storage, tools
+from app.logging_setup import log
+
+logger = logging.getLogger(__name__)
+
+MAX_MODEL_CALLS = 6
+MAX_SCHEMA_ERRORS = 10
+LEVELS = ("poc", "equipe", "production")
+EMPTY_REPLY = "(réponse vide)"
+TRUNCATED_NOTE = (
+    "Ton appel d'outil a été coupé par la limite de tokens. "
+    "Rappelle l'outil avec des formulations plus courtes."
+)
+BUILD_NOTE = "Brief validé — construction du dossier lancée. Vous pouvez fermer cette page, elle continue."
+REOPEN_NOTE = "Entretien rouvert. Dites ce qui doit changer."
+
+Emit = Callable[[dict], None]
+
+
+def _schema_errors(brief: dict) -> list[str]:
+    path = prompts.RESOURCES_DIR / "brief.schema.json"
+    validator = Draft202012Validator(json.loads(path.read_text(encoding="utf-8")))
+    errors = sorted(validator.iter_errors(brief), key=lambda e: e.json_path)
+    return [
+        f"{'.'.join(str(p) for p in e.absolute_path) or '(racine)'} : {e.message}"
+        for e in errors[:MAX_SCHEMA_ERRORS]
+    ]
+
+
+def _business_errors(brief: dict) -> list[str]:
+    """Règles B1 à B4 ; les types incorrects sont déjà signalés par le schéma."""
+    errors = [
+        f"Le champ {name} est vide."
+        for name in ("project_name", "titre", "resume", "probleme")
+        if isinstance(brief.get(name), str) and not brief[name].strip()
+    ]
+    level, cases = brief.get("level"), brief.get("cas_exemples")
+    minimum = 2 if level == "poc" else 3
+    if level in LEVELS and isinstance(cases, list) and len(cases) < minimum:
+        errors.append(
+            f"Il faut au moins {minimum} cas_exemples pour le niveau {level} (reçu : {len(cases)})."
+        )
+    if level == "production" and not all(
+        str(brief.get(name) or "").strip() for name in ("conformite", "exploitation")
+    ):
+        errors.append("Le niveau production exige les champs conformite et exploitation.")
+    actions = brief.get("actions_et_autonomie")
+    for action in actions if isinstance(actions, list) else []:
+        if (
+            isinstance(action, dict)
+            and action.get("type") == "irreversible"
+            and action.get("validation_humaine") is not True
+        ):
+            errors.append(
+                f"L'action « {action.get('action', '')} » est irréversible : "
+                "passe validation_humaine à true et indique le valideur."
+            )
+    return errors
+
+
+def validate_brief(brief: dict) -> list[str]:
+    return _schema_errors(brief) + _business_errors(brief)
+
+
+def normalize_project_name(name: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", name.lower())
+    plain = "".join(c for c in decomposed if not unicodedata.combining(c))
+    slug = re.sub(r"[^a-z0-9]+", "-", plain).strip("-")
+    return slug[:40].strip("-") or "agent-ia"
+
+
+def add_user_message(messages: list[dict], text: str) -> None:
+    """Ajoute le message sans jamais créer deux messages `user` consécutifs."""
+    if not messages or messages[-1]["role"] != "user":
+        messages.append({"role": "user", "content": text})
+        return
+    last = messages[-1]
+    if isinstance(last["content"], str):
+        last["content"] = [{"type": "text", "text": last["content"]}]
+    last["content"].append({"type": "text", "text": text})
+
+
+def launch_build(session: dict, brief: dict) -> None:
+    session["brief"] = brief
+    session["level"] = brief["level"]
+    session["title"] = brief["titre"]
+    target = storage.out_dir(session["id"]) / tools.SERVER_MANAGED
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(json.dumps(brief, ensure_ascii=False, indent=2).encode("utf-8"))
+    tools.set_file(session, tools.SERVER_MANAGED, target.stat().st_size)
+    session["chat_log"].append({"role": "system", "text": BUILD_NOTE})
+    session["build_messages"] = []
+    session["phase"] = "building"
+    session["error"] = None
+    storage.add_event(session, "build", f"Construction lancée (niveau {brief['level']})")
+    storage.save(session)
+    log(
+        logger,
+        "discovery.build_started",
+        session_id=session["id"],
+        project_level=brief["level"],
+        project_name=brief["project_name"],
+    )
+    build.start(session["id"])
+
+
+def reopen(session: dict) -> None:
+    build.cancel(session["id"])
+    session["phase"] = "discovery"
+    session["error"] = None
+    session["chat_log"].append({"role": "system", "text": REOPEN_NOTE})
+    storage.save(session)
+
+
+def _set_level(session: dict, args: dict, emit: Emit) -> tuple[str, bool]:
+    level, reason = args.get("level"), str(args.get("raison") or "")
+    if level not in LEVELS:
+        return f"Niveau invalide : choisis parmi {', '.join(LEVELS)}.", True
+    session["level"], session["level_reason"] = level, reason
+    storage.add_event(session, "level", f"Niveau fixé : {level}")
+    log(logger, "discovery.level", session_id=session["id"], project_level=level)
+    emit({"type": "level", "level": level, "reason": reason})
+    return f"Niveau enregistré : {level}.", False
+
+
+def _run_tools(session: dict, tool_uses: list[dict], emit: Emit) -> tuple[list[dict], dict | None]:
+    """Un tool_result par tool_use, dans l'ordre ; renvoie aussi le brief accepté."""
+    results, brief = [], None
+    for use in tool_uses:
+        name, args = use["name"], use["input"]
+        is_error = False
+        if name == "set_level":
+            content, is_error = _set_level(session, args, emit)
+        elif name == "start_build":
+            errors = validate_brief(args)
+            if errors:
+                content, is_error = "\n".join(errors), True
+                log(logger, "discovery.brief_invalid", session_id=session["id"], errors=len(errors))
+            else:
+                brief = {**args, "project_name": normalize_project_name(args["project_name"])}
+                content = "Brief validé, construction lancée."
+        else:
+            content, is_error = f"Outil inconnu : {name}", True
+        result = {"type": "tool_result", "tool_use_id": use["id"], "content": content}
+        if is_error:
+            result["is_error"] = True
+        results.append(result)
+    return results, brief
+
+
+async def _call_model(session: dict, emit: Emit) -> tuple[list[dict], str | None]:
+    """Un appel en flux ; renvoie (blocs à stocker, note de troncature éventuelle)."""
+    session["prompt_versions"].setdefault("discovery", prompts.version("discovery-system"))
+    started = time.monotonic()
+    final = await llm.stream_message(
+        model=config.MODEL_DISCOVERY,
+        max_tokens=config.DISCOVERY_MAX_TOKENS,
+        system=llm.system_block(prompts.load("discovery-system")),
+        messages=llm.with_cache(session["messages"]),
+        tools=prompts.tools("discovery"),
+        on_text=lambda chunk: emit({"type": "text", "text": chunk}),
+    )
+    llm.add_usage(session, final.usage)
+    log(
+        logger,
+        "discovery.call",
+        session_id=session["id"],
+        tokens_in=final.usage.input_tokens,
+        tokens_out=final.usage.output_tokens,
+        cache_read=getattr(final.usage, "cache_read_input_tokens", None) or 0,
+        duration_ms=int((time.monotonic() - started) * 1000),
+        stop_reason=final.stop_reason,
+    )
+    content, note = llm.to_dicts(final.content), None
+    if final.stop_reason == "max_tokens" and content and content[-1]["type"] == "tool_use":
+        content.pop()
+        note = TRUNCATED_NOTE
+    return content or [{"type": "text", "text": EMPTY_REPLY}], note
+
+
+async def _converse(session: dict, emit: Emit, texts: list[str]) -> None:
+    """Boucle d'au plus MAX_MODEL_CALLS appels ; remplit `texts` avec les réponses."""
+    for _ in range(MAX_MODEL_CALLS):
+        if texts:
+            emit({"type": "text", "text": "\n\n"})
+        content, note = await _call_model(session, emit)
+        session["messages"].append({"role": "assistant", "content": content})
+        texts += [
+            b["text"]
+            for b in content
+            if b["type"] == "text" and b["text"].strip() and b["text"] != EMPTY_REPLY
+        ]
+        tool_uses = [b for b in content if b["type"] == "tool_use"]
+        note_blocks = [{"type": "text", "text": note}] if note else []
+        if not tool_uses:
+            if not note:
+                return
+            session["messages"].append({"role": "user", "content": note_blocks})
+            continue
+        results, brief = _run_tools(session, tool_uses, emit)
+        session["messages"].append({"role": "user", "content": results + note_blocks})
+        storage.save(session)
+        if brief:
+            launch_build(session, brief)
+            emit({"type": "build_started"})
+            return
+
+
+async def discovery_turn(session: dict, user_text: str, emit: Emit) -> None:
+    # Copie complète : le message peut s'ajouter à un message existant (réouverture).
+    messages_before = copy.deepcopy(session["messages"])
+    n_log = len(session["chat_log"])
+    try:
+        add_user_message(session["messages"], user_text)
+        session["chat_log"].append({"role": "user", "text": user_text})
+        if session["title"] == "Nouveau projet":
+            session["title"] = " ".join(user_text.split())[:60]
+        storage.save(session)
+        texts: list[str] = []
+        await _converse(session, emit, texts)
+        if texts:
+            reply = {"role": "assistant", "text": "\n\n".join(texts)}
+            session["chat_log"].insert(n_log + 1, reply)
+        storage.save(session)
+    except Exception as exc:
+        session["messages"] = messages_before
+        del session["chat_log"][n_log:]
+        storage.save(session)
+        log(
+            logger,
+            "discovery.error",
+            level=logging.ERROR,
+            exc_info=True,
+            session_id=session["id"],
+            error=type(exc).__name__,
+        )
+        emit({"type": "error", "message": llm.user_message(exc, "MODEL_DISCOVERY")})
+    finally:
+        emit({"type": "done"})

@@ -55,7 +55,7 @@ def _resolve(session: dict, args: dict) -> tuple[str, Path]:
     return rel, output_dir / rel
 
 
-def _set_file(session: dict, rel: str, size: int | None) -> None:
+def set_file(session: dict, rel: str, size: int | None) -> None:
     """Met à jour session.files ; size=None retire l'entrée."""
     files = [f for f in session["files"] if f["path"] != rel]
     if size is not None:
@@ -83,7 +83,7 @@ def write_file(session: dict, args: dict) -> str:
     with target.open("ab" if append else "wb") as handle:
         handle.write(data)
     size = target.stat().st_size
-    _set_file(session, rel, size)
+    set_file(session, rel, size)
     verb = "Complété" if append else "Écrit"
     storage.add_event(session, "file", f"{verb} {rel} ({_human_size(size)})")
     return f"OK — {rel} ({size} octets)"
@@ -111,7 +111,7 @@ def delete_file(session: dict, args: dict) -> str:
     if not target.is_file():
         raise ToolError(f"Fichier introuvable : {rel}")
     target.unlink()
-    _set_file(session, rel, None)
+    set_file(session, rel, None)
     return f"OK — {rel} supprimé"
 
 

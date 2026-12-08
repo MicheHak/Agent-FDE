@@ -9,7 +9,7 @@
 | 2 | Chemins sûrs et outils de fichiers | [x] | 2026-12-08 | `etape-02` |
 | 3 | Blueprints et validateur | [x] | 2026-12-08 | `etape-03` |
 | 4 | Client LLM et faux client | [x] | 2026-12-08 | `etape-04` |
-| 5 | Moteur Découverte | [ ] | | |
+| 5 | Moteur Découverte | [x] | 2026-12-08 | `etape-05` |
 | 6 | Moteur Construction | [ ] | | |
 | 7 | API REST et SSE | [ ] | | |
 | 8 | Front web | [ ] | | |
@@ -42,10 +42,17 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - `llm.stream_message` : `on_text` est une fonction synchrone (l'appelant pousse dans une file avec `put_nowait`) ; sans elle, `text_stream` est quand même vidé.
 - `llm.check_models` journalise `models.check_failed` avec le modèle et le seul type d'erreur ; toute exception donne `False`.
 - `FakeClient.calls` garde une copie profonde des arguments : l'historique modifié ensuite ne change pas les assertions.
+- `validate_brief` cumule les erreurs de schéma (10 au plus) et les règles B1 à B4 : sinon B2 ne serait jamais signalée en `poc` (le schéma exige déjà 2 cas).
+- `set_level` avec un niveau hors liste renvoie un `tool_result` en erreur, sans rien enregistrer.
+- `discovery_turn` ne prend pas de verrou : le verrou par session sera posé par l'API (étape 7).
+- `build.cancel(session_id)` est créé vide avec `build.start` (nécessaire à `reopen`), à compléter à l'étape 6.
 
 ## Écarts aux specs
 
 - `make` n'étant pas installé, le `Makefile` n'a pas été exécuté ; ses commandes `install`, `lint` et `test` l'ont été à la main.
+- Logs `discovery.level` et `discovery.build_started` : le champ `level` de la spec 09 est nommé `project_level`, `level` étant déjà la sévérité de chaque ligne JSON.
+- Restauration après erreur : copie complète de `messages` au lieu de `del messages[n_msg:]`, qui laisserait le texte ajouté au dernier message après une réouverture.
+- `add_user_message` fusionne aussi avec un dernier message `user` au contenu texte (tour interrompu), pour ne jamais avoir deux `user` consécutifs.
 
 ## Blocages
 
