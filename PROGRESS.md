@@ -57,6 +57,8 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - Front : les diagrammes Mermaid (SVG assaini par Mermaid en mode `strict`) sont insérés sans repasser par DOMPurify.
 - Captures de `docs/captures/` régénérées avec `FDE_CAPTURES=docs/captures pytest -m e2e`.
 - `playwright==1.65.3` ajouté à `requirements-dev.txt`. Les tests e2e appliquent la CSP de `specs/reference/Caddyfile` à la page.
+- Étape 9 : `.gitignore` ignore aussi `.env.*` (sauf `.env.example`) pour que le `.env.test` des vérifications ne soit pas commité.
+- CI : `pytest -m "not e2e"` explicite (aucune exclusion par défaut dans `pyproject.toml`) ; le job `docker` copie `.env.example` en `.env`, exigé par `env_file`.
 
 ## Écarts aux specs
 
@@ -70,7 +72,7 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 
 ## Blocages
 
-Aucun.
+- Étape 9 (non cochée) : `docker compose up -d --build` échoue avec `permission denied ... /var/run/docker.sock` (l'utilisateur `agent` n'est pas dans le groupe `docker`). Aucune commande « Vérifier » qui demande le démon n'a été exécutée : build de l'image, healthcheck, en-têtes, UID, lecture seule, sauvegarde, streaming à travers Caddy. Faits : fichiers produits, `tests/test_deploy.py` et `docker compose config -q` au vert. Reprise : donner l'accès au démon, puis rejouer tout le bloc « Vérifier ».
 
 ## Réglages des prompts
 

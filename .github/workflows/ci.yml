@@ -1,0 +1,28 @@
+# Intégration continue : lint, tests et build de l'image. Aucune clé API.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+      - run: ruff check .
+      - run: pytest -m "not e2e" --cov --cov-fail-under=80
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Compose exige le fichier .env déclaré par env_file.
+      - run: cp .env.example .env && docker compose build

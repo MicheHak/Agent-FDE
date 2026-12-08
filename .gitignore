@@ -1,5 +1,7 @@
 # Secrets, environnements et sorties locales.
 .env
+.env.*
+!.env.example
 .venv/
 .data/
 backups/
