@@ -147,7 +147,7 @@ BUILD_CMD="${BUILD_CMD:-}"
 # LISTER les tests sans les jouer : garde-fou « leur nombre ne descend jamais »
 # (la triche la plus fréquente d'un agent : supprimer un test gênant).
 # VIDE = garde-fou désactivé, et la boucle le dit au démarrage.
-COLLECT_CMD="${COLLECT_CMD:-[ -x .venv/bin/python ] && .venv/bin/python -m pytest --collect-only -q -m \"not e2e\" 2>/dev/null; true}"
+COLLECT_CMD="${COLLECT_CMD:-[ -x .venv/bin/python ] && .venv/bin/python -m pytest -o addopts= --collect-only -q -m \"not e2e\" 2>/dev/null; true}"
 
 # Une ligne de la sortie ci-dessus retenue par ce motif = UN test. C'est LE
 # réglage à vérifier à la main avant de lancer : `./harness/loop.sh --check`
