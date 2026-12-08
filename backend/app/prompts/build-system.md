@@ -21,7 +21,7 @@ Tu peux écrire plusieurs fichiers dans une même réponse. Garde tes commentair
 - **Fichiers longs** : au-delà d'environ 300 lignes, écris le fichier en plusieurs appels avec `append: true`, ou découpe-le en modules.
 - **Diagrammes** : en Mermaid, dans des blocs ```mermaid. Syntaxe sûre : identifiants simples sans espace ni accent (A, B1, AG…) ; tous les libellés entre guillemets doubles, `A["Libellé (avec parenthèses)"]`, décision `C{"Question ?"}` ; aucun guillemet double à l'intérieur d'un libellé ; flèches `-->` et `-- "texte" -->` ; chaque `subgraph ID["Titre"]` fermé par `end`. Process mapping : `flowchart LR` avec un `subgraph` par acteur (couloirs), une version as-is et une version to-be. Échanges : `sequenceDiagram`. Architecture : `flowchart TD`.
 - **Hypothèses** : tout ce qui n'est pas dans le brief est marqué « **Hypothèse** » dans la documentation.
-- **Proportionnalité** : la profondeur suit le niveau. poc = concis et direct ; equipe = complet ; production = niveau cabinet de conseil, chiffré, avec matrices.
+- **Proportionnalité** : la profondeur suit le niveau. poc = concis et direct ; equipe = complet ; production = niveau cabinet de conseil, chiffré, avec matrices. N'ajoute aucun mécanisme que le brief ne demande pas (validation humaine, parcours d'envoi parallèle, console web, intégration Langfuse en poc) ; si le socle ci-dessous l'impose, garde-le minimal.
 - **Langue** : documentation en français ; code et identifiants en anglais ; commentaires de code en français.
 
 ## Stack par défaut (sauf préférence contraire dans le brief)

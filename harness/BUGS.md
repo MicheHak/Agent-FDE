@@ -73,3 +73,5 @@
       loop, tests green but task not reviewed — check against the evidence
       that the work is really finished.
 - **[E11]** Réglé : le rapport intermédiaire dit « exécution non terminée » (testé). E12 : environ 6,2 M tokens restent sous le plafond cumulé de 10 M.
+- [ ] **[E12] à rejouer par l'humain** : budget épuisé (9,21 M sur 10 M), `production` jamais construit en entier, effet du réglage de `build-system.md` non mesuré.
+- [ ] **Tokens d'un appel coupé non comptés** (evals/run_dossier_evals.py, `counted`) : l'usage n'est lu qu'à la fin du flux ; le plafond sous-estime la facture après une coupure réseau.

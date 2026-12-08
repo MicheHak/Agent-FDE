@@ -34,3 +34,4 @@
 - **[E10]** NON cochée : smoke_real + test, 3 essais réels (51 423 tok), seul « ≤2 questions » échoue. Prochain : E11 (prompt) puis rejouer E10. Evals : écrire .tokens d'abord (BUGS).
 - **[E10]** Retouches d'examen : smoke_real code 0 (6/6, 19 071 tok), prompt et tokens E11 (2/3 complètes) consignés dans PROGRESS racine. Suite : E11.
 - **[E11]** Évals d'entretien RÉUSSI (3e complète, D4 83 %), rapport dans docs/evals ; libellé du rapport partiel corrigé (test). 1,79 M tok ce tour, 3,73 M cumulés. Tests verts, ruff propre.
+- **[E12]** Évals de dossier : poc, equipe passent X1/X3/X5 ; production coupé (réseau). BLOCAGE plafond (9,21 M/10 M) : AUCUN autre appel réel. Juge KO = résultat gardé (test). Tests verts, ruff propre.

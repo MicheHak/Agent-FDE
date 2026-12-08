@@ -297,7 +297,13 @@ async def evaluate(level: str, out: Path, budget: Budget, skip_docker: bool) -> 
         except Exception as exc:
             checks["X5"] = False
             errors.append(f"X5 : {exc}")
-    judge = await judge_dossier(brief, output_dir) or {}
+    judge: dict = {}
+    try:
+        judge = await judge_dossier(brief, output_dir) or {}
+    except BudgetExceeded:
+        raise
+    except Exception as exc:
+        errors.append(f"X6 : {type(exc).__name__}")
     return {
         "level": level,
         "checks": checks,

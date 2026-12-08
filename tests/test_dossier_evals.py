@@ -216,6 +216,21 @@ async def test_crashing_check_does_not_lose_the_paid_build(tmp_path, docker, mon
     assert "navigateur absent" in result["check_errors"][0]
 
 
+async def test_unreachable_judge_does_not_lose_the_paid_build(tmp_path, docker, monkeypatch):
+    async def cut(brief, output_dir):
+        raise ConnectionError("coupure")
+
+    monkeypatch.setattr(evals, "judge_dossier", cut)
+    llm.set_client(FakeClient(_build_script("poc")))
+
+    report = await evals.run(["poc"], tmp_path)
+
+    [result] = report["levels"]
+    assert result["checks"]["X1"] is True and result["judge"] == {}
+    assert result["check_errors"] == ["X6 : ConnectionError"]
+    assert report["summary"]["verdict"] == "ÉCHEC"
+
+
 def test_main_writes_the_tokens_file_as_it_consumes(tmp_path, docker, monkeypatch):
     monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "cle-factice")
     monkeypatch.setattr(evals, "REPORTS_DIR", tmp_path)

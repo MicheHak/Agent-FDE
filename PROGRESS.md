@@ -16,7 +16,7 @@
 | 9 | Docker, CI, sauvegarde | [x] | 2026-12-08 | `etape-09` |
 | 10 | Essai réel (clé API) | [x] | 2026-12-08 | `etape-10` |
 | 11 | Évaluations d'entretien | [x] | 2026-12-08 | `etape-11` |
-| 12 | Évaluations de dossier | [ ] | | |
+| 12 | Évaluations de dossier | [x] | 2026-12-08 | `etape-12` |
 | 13 | Durcissement, documentation, livraison | [x] | 2026-12-08 | `etape-13` |
 
 La colonne « Commit » donne le préfixe du message de commit de l'étape.
@@ -63,7 +63,7 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - D5 : les 10 intitulés sont lus dans `discovery-system.md` ; la première moitié d'un intitulé double (« → », « / ») suffit ; la ligne d'avancement en italique est ignorée pour « se termine par une question ».
 - D4 utilise la plage du niveau retenu. Une erreur d'appel ou un budget dépassé donne un rapport partiel et le verdict « ÉCHEC ».
 - Évals de dossier : X3 échoue aussi sans aucun conteneur ou avec un conteneur arrêté en erreur ; X4 vise le premier service qui a une clé `build` ; X3 à X5 ne sont pas joués si X1 échoue. Un contrôle non exécuté ne vaut pas réussite (`--skip-docker` donne « ÉCHEC »).
-- Évals de dossier : le plafond compte tous les tokens (cache compris) et est vérifié avant chaque appel ; le niveau interrompu n'apparaît pas dans le rapport, son zip est conservé. « Durée » = durée de la construction seule. Jamais lancées sur l'API ni sur Docker.
+- Évals de dossier : le plafond compte tous les tokens (cache compris) et est vérifié avant chaque appel ; le niveau interrompu n'apparaît pas dans le rapport, son zip est conservé. « Durée » = durée de la construction seule. Une panne de l'appel au juge est notée (X6) sans perdre la construction.
 - Évals de dossier (étape 12) : les commandes Docker ne reçoivent pas la clé API (Compose l'interpolerait dans le code généré) ; un `docker-compose.yml` généré qui touche à la machine (privilèges, montage hors dossier…) n'est pas démarré (X3 en échec) ; ses ports publiés sont retirés de la copie d'essai, créée sous le dossier du rapport ; un contrôle qui plante compte en échec sans perdre la construction.
 
 ## Écarts aux specs
@@ -87,7 +87,12 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 
 - Étape 10 : débloquée le 2026-12-08. D'abord bloquée (3 essais en code 1, seul contrôle « au plus 2 questions par message » en échec), puis réussie après le réglage de `discovery-system.md` (« Réglages des prompts ») : `python scripts/smoke_real.py` sort en code 0, les 6 contrôles réussis (`check_models` `claude-sonnet-5-5` et `claude-opus-5-5`, texte par morceaux, niveau `poc`, ligne d'avancement, au plus 2 questions, `cache_read_input_tokens` > 0 au 2e appel : 5 884).
 - Étape 11 : levée le 2026-12-08. La 3e et dernière exécution complète autorisée a le verdict « RÉUSSI » (`docs/evals/entretien-2026-12-08.md`).
-- Étape 12 : en attente de clé. Aucune évaluation de dossier exécutée ; la partie réalisable sans clé (`evals/run_dossier_evals.py`) est reportée à l'étape 13.
+- Étape 12 : **bloquée par le plafond cumulé de 10 000 000 tokens** (rapport : `docs/evals/dossier-2026-12-08.md`). Seuils non atteints :
+  - `poc` : X1, X3, X5 réussis, 0 rejet de `finalize` ; `equipe` : X1, X3, X4, X5 réussis, 0 rejet.
+  - `production` : X1 en échec. La construction a été coupée par une erreur réseau (`APIConnectionError`, flux interrompu) après 6 fichiers ; X3 à X5 non joués. Ce n'est pas un défaut constaté du modèle.
+  - Juge (seuil 3,5) : `proportionnalite` à 3 sur `poc` et `equipe`. La seconde moyenne (`proportionnalite` 3, `actionnabilite` 3) inclut le dossier `production` incomplet.
+  - Exécution complète coupée avec le tour de travail pendant `equipe`, puis 1 reprise (`equipe`, `production`). 2e reprise non lancée : environ 787 000 tokens restaient, moins que le coût d'une construction `production`.
+  - Pour lever : relever le budget, puis `python evals/run_dossier_evals.py` (les trois niveaux, le prompt ayant changé).
 - Étape 13 : accès à `docker.sock` rétabli le 2026-12-08 ; `docker compose build` réussit.
 
 ## Réglages des prompts
@@ -115,6 +120,14 @@ La marge est faible sur D4 et sur les notes `fidelite_brief` et `experience` (4,
 
 Les rapports (`evals/reports/`) ne sont pas versionnés ; seul le rapport de confirmation est copié dans `docs/evals/`.
 
+### 2026-12-08 — `build-system.md` (étape 12)
+
+**Constat** : `proportionnalite` notée 3 sur 5 sur `poc` et `equipe` ; le juge relève des mécanismes non demandés (approbations et Langfuse en poc, parcours d'envoi parallèle en equipe).
+
+**Modification** : ligne « Proportionnalité » : aucun mécanisme que le brief ne demande pas ; minimal si le socle l'impose.
+
+**Effet mesuré** : aucun, budget de tokens épuisé. À mesurer à la prochaine évaluation de dossier.
+
 ## Définition de fini
 
 Checklist de `specs/13-definition-of-done.md`, déroulée le 2026-12-08. Exécutions du jour : `ruff check .` et `ruff format --check .` propres ; `pytest -m "not e2e" --cov --cov-fail-under=80` vert (couverture 99 %) ; `pytest -m e2e` vert ; `docker compose build` réussi ; pile Compose démarrée en mode démo (`DOMAIN=:80`) puis supprimée avec ses volumes. La clé API manque : les lignes qui en dépendent restent décochées.
@@ -122,8 +135,8 @@ Checklist de `specs/13-definition-of-done.md`, déroulée le 2026-12-08. Exécut
 ### Fonctionnel
 - [ ] US-01 à US-12 de `03-specs-fonctionnelles.md` : chaque critère d'acceptation couvert par un test ou une vérification notée — Écart : US-03 CA2 et CA4, US-06 CA2 et US-09 CA2 dépendent du modèle réel (évals non jouées faute de clé). Les autres critères sont couverts (« Revue des critères US » ci-dessous).
 - [x] Scénarios E1 à E10 (`15-tests-et-faux-client.md`) réussis — Preuve : `tests/e2e/test_ui.py` (`test_e1_new_project` à `test_e10_modification`).
-- [ ] Les trois niveaux produisent un dossier accepté par le validateur avec la vraie API (étape 12) — Écart : en attente de clé.
-- [ ] Un dossier généré de chaque niveau se construit et démarre avec `docker compose` (X3) — Écart : en attente de clé (aucun dossier généré par le vrai modèle).
+- [ ] Les trois niveaux produisent un dossier accepté par le validateur avec la vraie API (étape 12) — Écart : `poc` et `equipe` acceptés ; `production` non vérifié (« Blocages », étape 12).
+- [ ] Un dossier généré de chaque niveau se construit et démarre avec `docker compose` (X3) — Écart : réussi pour `poc` et `equipe` ; `production` non vérifié (« Blocages », étape 12).
 - [x] Modification après livraison et reprise de l'entretien testées — Preuve : `tests/test_build.py::test_modification`, `tests/test_api.py::test_reopen_keeps_files`, `tests/test_discovery.py::test_reopen_then_message`.
 
 ### Agent
@@ -137,7 +150,7 @@ Checklist de `specs/13-definition-of-done.md`, déroulée le 2026-12-08. Exécut
 - [x] `make lint`, `make test` (couverture ≥ 80 %) et `make test-e2e` passent — Preuve : `make` absent, commandes du `Makefile` exécutées directement (voir ci-dessus).
 - [x] Aucun test n'appelle l'API réelle — Preuve : suites vertes sans clé, avec `api.anthropic.com` hors des hôtes autorisés ; moteurs testés avec le faux client.
 - [x] Évals d'entretien au seuil, rapport archivé (ou blocage documenté) — Preuve : verdict « RÉUSSI », rapport `docs/evals/entretien-2026-12-08.md`.
-- [x] Évals de dossier au seuil, rapport archivé (ou blocage documenté) — Preuve : blocage documenté (« Blocages », étape 12) ; aucun rapport, seuil non mesuré.
+- [x] Évals de dossier au seuil, rapport archivé (ou blocage documenté) — Preuve : blocage documenté (« Blocages », étape 12), rapport `docs/evals/dossier-2026-12-08.md` ; seuils non atteints.
 - [ ] Interface conforme à la maquette (captures dans `docs/captures/`) — Écart : captures présentes et comparées par l'agent ; recette visuelle humaine à faire.
 
 ### Sécurité
@@ -195,3 +208,14 @@ Essai réussi après le réglage du prompt : 19 071 tokens. Total de l'étape 10
 Total de l'étape 11 : 3 655 473. Exécutions complètes utilisées : 3 sur 3.
 
 Total des étapes 10 et 11 : 3 725 967.
+
+Étape 12 (plafond 6 000 000 par exécution) :
+
+| Exécution (fichier `.tokens`) | Niveau | Tokens | Durée de construction | Rejets de `finalize` |
+|---|---|---|---|---|
+| `dossier-20261208-195005` | `poc` | 1 023 433 | 2 039 s | 0 |
+| `dossier-20261208-195005` | `equipe` (coupé) | 1 229 930 | non mesurée | non mesuré |
+| `dossier-20261208-205147` | `equipe` | 2 978 848 | 2 119 s | 0 |
+| `dossier-20261208-205147` | `production` (coupé) | 254 833 | non mesurée | 0 |
+
+Total de l'étape 12 : 5 487 044. Total des étapes 10 à 12 : 9 213 011. Les tokens d'un appel coupé en cours de flux ne sont pas comptés : la facture réelle est un peu plus élevée.
