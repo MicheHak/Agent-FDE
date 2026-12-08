@@ -120,13 +120,13 @@ La restauration **remplace** toutes les données actuelles par celles de l'archi
 
 ## Coûts constatés
 
-Mesures du 2026-12-08 avec l'API réelle, une construction par niveau ([rapport](docs/evals/dossier-2026-12-08.md)). Le prompt de construction a été ajusté depuis ; l'effet sur les coûts n'est pas mesuré.
+Mesures du 2026-12-08 avec l'API réelle, une construction par niveau (rapports [POC et Équipe](docs/evals/dossier-2026-12-08.md), [Production](docs/evals/dossier-production-2026-12-08.md)). Le prompt de construction a été ajusté entre les deux : POC et Équipe n'ont pas été remesurés depuis.
 
 | Niveau | Tokens | Durée de construction | Rejets de `finalize` |
 |---|---|---|---|
 | POC | 1 023 433 | 2 039 s (environ 34 min) | 0 |
 | Équipe | 2 978 848 | 2 119 s (environ 35 min) | 0 |
-| Production | non mesuré (construction coupée, voir [PROGRESS.md](PROGRESS.md)) | non mesurée | non mesurés |
+| Production | 2 910 922 | 2 052 s (environ 34 min) | 0 |
 
 Entretien : le coût d'un entretien seul n'a pas été isolé. L'évaluation de six entretiens, utilisateur simulé et juge compris, a consommé 1 023 913 tokens ([rapport](docs/evals/entretien-2026-12-08.md)).
 
@@ -139,7 +139,7 @@ Le coût d'une construction est borné par `MAX_BUILD_TOKENS_TOTAL` et `MAX_BUIL
 - Pas d'import de documents : tout passe par la conversation.
 - L'estimation de coût est simplifiée : un seul jeu de tarifs, appliqué à tous les modèles.
 - La limite de 5 tentatives par minute ne porte que sur la connexion, pas sur les autres routes.
-- Non vérifié à ce jour : le déploiement sur un VPS avec un nom de domaine (HTTPS) et la construction complète d'un dossier Production avec l'API réelle (voir [PROGRESS.md](PROGRESS.md)).
+- Non vérifié à ce jour : le déploiement sur un VPS avec un nom de domaine (HTTPS) (voir [PROGRESS.md](PROGRESS.md)).
 
 ## Développement
 

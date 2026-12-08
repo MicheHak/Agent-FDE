@@ -69,13 +69,16 @@ def test_data_costs_limits_and_development():
     assert "API Anthropic" in section("Données")
     assert "RETENTION_DAYS" in section("Données")
     costs = section("Coûts constatés")
-    # les chiffres du README sont ceux du rapport archivé de l'étape 12
-    report = (ROOT / "docs/evals/dossier-2026-12-08.md").read_text(encoding="utf-8")
-    for level, label in (("poc", "POC"), ("equipe", "Équipe")):
+    # les chiffres du README sont ceux des rapports archivés de l'étape 12
+    for level, label, name in (
+        ("poc", "POC", "dossier"),
+        ("equipe", "Équipe", "dossier"),
+        ("production", "Production", "dossier-production"),
+    ):
+        report = (ROOT / f"docs/evals/{name}-2026-12-08.md").read_text(encoding="utf-8")
         row = re.search(rf"^\| {level} \|.*\| (\d+) \| (\d+) \|$", report, re.M)
         tokens, seconds = (f"{int(value):,}".replace(",", " ") for value in row.groups())
         assert f"| {label} | {tokens} | {seconds} s" in costs, label
-    assert "| Production | non mesuré (construction coupée" in costs
     interview = (ROOT / "docs/evals/entretien-2026-12-08.md").read_text(encoding="utf-8")
     total = int(re.search(r"^Tokens consommés : (\d+)$", interview, re.M)[1])
     assert f"{total:,} tokens".replace(",", " ") in costs
