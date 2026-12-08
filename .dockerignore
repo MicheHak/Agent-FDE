@@ -1,0 +1,10 @@
+# Hors du contexte de build Docker.
+.git
+.env
+.venv
+.data
+backups
+evals/reports
+specs
+tests
+**/__pycache__

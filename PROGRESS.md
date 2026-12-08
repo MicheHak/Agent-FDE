@@ -1,0 +1,48 @@
+# PROGRESS — Agent FDE
+
+## Étapes
+
+| Étape | Titre | Fait | Date | Commit |
+|---|---|---|---|---|
+| 0 | Socle du dépôt | [x] | 2026-12-08 | `etape-00` |
+| 1 | Configuration, logs, stockage | [ ] | | |
+| 2 | Chemins sûrs et outils de fichiers | [ ] | | |
+| 3 | Blueprints et validateur | [ ] | | |
+| 4 | Client LLM et faux client | [ ] | | |
+| 5 | Moteur Découverte | [ ] | | |
+| 6 | Moteur Construction | [ ] | | |
+| 7 | API REST et SSE | [ ] | | |
+| 8 | Front web | [ ] | | |
+| 9 | Docker, CI, sauvegarde | [ ] | | |
+| 10 | Essai réel (clé API) | [ ] | | |
+| 11 | Évaluations d'entretien | [ ] | | |
+| 12 | Évaluations de dossier | [ ] | | |
+| 13 | Durcissement, documentation, livraison | [ ] | | |
+
+La colonne « Commit » donne le préfixe du message de commit de l'étape.
+
+## Environnement
+
+Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` absent (les commandes du Makefile sont lancées directement depuis `.venv`).
+
+## Décisions
+
+- `pyproject.toml` : `ruff` exclut `harness/` et `specs/`, qui ne font pas partie du produit.
+- `Makefile` : ajoute `.venv/bin` au `PATH`.
+- À faire à l'étape 7 : remonter `--cov-fail-under` de 0 à 80 dans le `Makefile`.
+
+## Écarts aux specs
+
+- `make` n'étant pas installé, le `Makefile` n'a pas été exécuté ; ses commandes `install`, `lint` et `test` l'ont été à la main.
+
+## Blocages
+
+Aucun.
+
+## Réglages des prompts
+
+Aucun.
+
+## Consommation de tokens
+
+Aucun appel réel à l'API.

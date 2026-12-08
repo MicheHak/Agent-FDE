@@ -1,0 +1,10 @@
+# Secrets, environnements et sorties locales.
+.env
+.venv/
+.data/
+backups/
+evals/reports/
+__pycache__/
+.pytest_cache/
+.coverage
+.ruff_cache/

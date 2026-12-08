@@ -1,0 +1,387 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "brief.schema.json",
+  "title": "Brief validé",
+  "description": "Synthèse de l'entretien de découverte, validée par l'utilisateur. Entrée de la phase de construction.",
+  "type": "object",
+  "required": [
+    "project_name",
+    "titre",
+    "level",
+    "resume",
+    "probleme",
+    "processus_actuel",
+    "processus_cible",
+    "perimetre_agent",
+    "actions_et_autonomie",
+    "kpis",
+    "cas_exemples"
+  ],
+  "properties": {
+    "project_name": {
+      "type": "string",
+      "description": "Identifiant court en minuscules et tirets, ex. tri-reclamations"
+    },
+    "titre": {
+      "type": "string",
+      "description": "Titre lisible du projet"
+    },
+    "level": {
+      "type": "string",
+      "enum": [
+        "poc",
+        "equipe",
+        "production"
+      ]
+    },
+    "resume": {
+      "type": "string",
+      "description": "2 à 3 phrases : ce que fait l'agent, pour qui, pour quel gain"
+    },
+    "probleme": {
+      "type": "string",
+      "description": "Problème actuel et ce qu'il coûte"
+    },
+    "utilisateurs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "profil": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "besoin": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "profil"
+        ]
+      }
+    },
+    "parties_prenantes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "fonction": {
+            "type": "string"
+          },
+          "responsabilite": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
+        ]
+      }
+    },
+    "processus_actuel": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "etape": {
+            "type": "string"
+          },
+          "acteur": {
+            "type": "string"
+          },
+          "outil": {
+            "type": "string"
+          },
+          "duree_ou_volume": {
+            "type": "string"
+          },
+          "douleurs": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "etape",
+          "acteur"
+        ]
+      }
+    },
+    "processus_cible": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "etape": {
+            "type": "string"
+          },
+          "acteur": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "humain",
+              "systeme"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "automatise",
+              "assiste",
+              "humain"
+            ]
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "etape",
+          "acteur",
+          "description"
+        ]
+      }
+    },
+    "perimetre_agent": {
+      "type": "object",
+      "required": [
+        "fait"
+      ],
+      "properties": {
+        "fait": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "ne_fait_pas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "actions_et_autonomie": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "lecture",
+              "ecriture",
+              "irreversible"
+            ]
+          },
+          "validation_humaine": {
+            "type": "boolean"
+          },
+          "valideur": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "type",
+          "validation_humaine"
+        ]
+      }
+    },
+    "integrations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "systeme": {
+            "type": "string"
+          },
+          "acces": {
+            "type": "string",
+            "description": "API, base de données, fichiers, IMAP…"
+          },
+          "donnees": {
+            "type": "string"
+          },
+          "sens": {
+            "type": "string",
+            "enum": [
+              "lecture",
+              "ecriture",
+              "lecture_ecriture"
+            ]
+          }
+        },
+        "required": [
+          "systeme"
+        ]
+      }
+    },
+    "donnees": {
+      "type": "object",
+      "properties": {
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sensibles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "conservation": {
+          "type": "string"
+        }
+      }
+    },
+    "canal": {
+      "type": "string",
+      "description": "web, api, slack, teams, email, planifie…"
+    },
+    "contraintes": {
+      "type": "object",
+      "properties": {
+        "hebergement": {
+          "type": "string"
+        },
+        "budget_mensuel": {
+          "type": "string"
+        },
+        "latence": {
+          "type": "string"
+        },
+        "langues": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "volumetrie": {
+          "type": "string"
+        },
+        "autres": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "kpis": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "nom": {
+            "type": "string"
+          },
+          "valeur_actuelle": {
+            "type": "string"
+          },
+          "cible": {
+            "type": "string"
+          },
+          "mesure": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "nom",
+          "cible"
+        ]
+      }
+    },
+    "roi": {
+      "type": "string"
+    },
+    "risques": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "risque": {
+            "type": "string"
+          },
+          "impact": {
+            "type": "string"
+          },
+          "mitigation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "risque"
+        ]
+      }
+    },
+    "cas_exemples": {
+      "type": "array",
+      "minItems": 2,
+      "description": "Au moins 2 en poc, 3 en equipe et production (contrôlé par la règle B2)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "entree": {
+            "type": "string"
+          },
+          "comportement_attendu": {
+            "type": "string"
+          },
+          "difficulte": {
+            "type": "string",
+            "enum": [
+              "nominal",
+              "limite",
+              "adverse"
+            ]
+          }
+        },
+        "required": [
+          "entree",
+          "comportement_attendu"
+        ]
+      }
+    },
+    "conformite": {
+      "type": "string",
+      "description": "Obligatoire en production"
+    },
+    "exploitation": {
+      "type": "string",
+      "description": "Qui surveille, alertes, revue ; obligatoire en production"
+    },
+    "deploiement": {
+      "type": "string"
+    },
+    "stack_preferee": {
+      "type": "string"
+    },
+    "hypotheses": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "questions_ouvertes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": true
+}

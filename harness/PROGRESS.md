@@ -9,3 +9,4 @@
 > anciennes en une ligne chacune (le volume compte, pas le nombre de lignes).
 
 <!-- Format : - **[T1]** description — tests : n/n verts — note éventuelle -->
+- **[E0]** Socle du dépôt : arborescence, deps épinglées, sync_specs, PROGRESS racine — tests : 2/2 verts, ruff propre — Makefile non exécuté (make absent) ; ruff exclut harness/ et specs/.

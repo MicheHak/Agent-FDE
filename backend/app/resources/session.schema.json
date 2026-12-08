@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "session.schema.json",
+  "title": "Session stockée (session.json)",
+  "type": "object",
+  "required": [
+    "id",
+    "created_at",
+    "updated_at",
+    "title",
+    "phase",
+    "level",
+    "messages",
+    "build_messages",
+    "chat_log",
+    "files",
+    "events",
+    "usage",
+    "prompt_versions",
+    "build_tokens",
+    "build_count"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{12}$"
+    },
+    "created_at": {
+      "type": "number"
+    },
+    "updated_at": {
+      "type": "number"
+    },
+    "title": {
+      "type": "string"
+    },
+    "phase": {
+      "type": "string",
+      "enum": [
+        "discovery",
+        "building",
+        "done",
+        "error"
+      ]
+    },
+    "level": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "poc",
+            "equipe",
+            "production"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "level_reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "brief": {
+      "oneOf": [
+        {
+          "$ref": "brief.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "messages": {
+      "type": "array",
+      "description": "Format Messages API (role, content)"
+    },
+    "build_messages": {
+      "type": "array",
+      "description": "Format Messages API (role, content)"
+    },
+    "chat_log": {
+      "type": "array",
+      "description": "Seule source de l'affichage du chat (voir 04-specs-api.md)",
+      "items": {
+        "type": "object",
+        "required": [
+          "role",
+          "text"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant",
+              "system"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "bytes"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "maxItems": 300,
+      "items": {
+        "type": "object",
+        "required": [
+          "t",
+          "type",
+          "text"
+        ],
+        "properties": {
+          "t": {
+            "type": "number"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "file",
+              "note",
+              "level",
+              "build",
+              "done",
+              "error"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "usage": {
+      "type": "object",
+      "properties": {
+        "input_tokens": {
+          "type": "integer"
+        },
+        "output_tokens": {
+          "type": "integer"
+        },
+        "cache_read_input_tokens": {
+          "type": "integer"
+        },
+        "cache_creation_input_tokens": {
+          "type": "integer"
+        }
+      }
+    },
+    "prompt_versions": {
+      "type": "object",
+      "description": "SHA-256 tronqué (8 hex) des prompts utilisés",
+      "properties": {
+        "discovery": {
+          "type": "string"
+        },
+        "build": {
+          "type": "string"
+        }
+      }
+    },
+    "build_tokens": {
+      "type": "integer",
+      "description": "Tokens non mis en cache consommés par la construction en cours (remis à zéro à chaque lancement)"
+    },
+    "build_count": {
+      "type": "integer",
+      "description": "Nombre de constructions lancées"
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

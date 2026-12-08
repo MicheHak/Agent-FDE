@@ -1,0 +1,97 @@
+[
+  {
+    "name": "write_file",
+    "description": "Écrit un fichier du dossier (chemin relatif à la racine du projet). Contenu complet. Pour un fichier long, écris-le en plusieurs appels avec append=true.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Chemin relatif, ex. docs/01-cadrage.md"
+        },
+        "content": {
+          "type": "string"
+        },
+        "append": {
+          "type": "boolean",
+          "default": false,
+          "description": "Ajoute à la fin du fichier au lieu de le remplacer"
+        }
+      },
+      "required": [
+        "path",
+        "content"
+      ]
+    }
+  },
+  {
+    "name": "read_file",
+    "description": "Relit un fichier déjà écrit.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    }
+  },
+  {
+    "name": "list_files",
+    "description": "Liste les fichiers déjà écrits avec leur taille.",
+    "input_schema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "delete_file",
+    "description": "Supprime un fichier écrit par erreur.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    }
+  },
+  {
+    "name": "finalize",
+    "description": "À appeler quand tout le dossier est écrit. Le serveur vérifie le dossier ; s'il renvoie des erreurs, corrige-les et rappelle finalize.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "resume": {
+          "type": "string",
+          "description": "Résumé du dossier pour le client, 3 à 6 phrases"
+        },
+        "a_completer_par_le_client": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Ce que le client doit fournir : variables du .env, accès, intégrations en mode mock à passer en live…"
+        },
+        "commandes_deploiement": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Commandes shell, dans l'ordre"
+        }
+      },
+      "required": [
+        "resume",
+        "a_completer_par_le_client",
+        "commandes_deploiement"
+      ]
+    }
+  }
+]

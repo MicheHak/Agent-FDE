@@ -25,7 +25,7 @@
 > deux tâches `[P]` qui se touchent partent en conflit et sont repayées. Une
 > case sans `[P]` reste une barrière : tout ce qui la précède s'intègre avant.
 
-- [ ] **[E0]** Réaliser l'étape 0 « Socle du dépôt » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-00: Socle du dépôt »
+- [x] **[E0]** Réaliser l'étape 0 « Socle du dépôt » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-00: Socle du dépôt »
 - [ ] **[E1]** Réaliser l'étape 1 « Configuration, logs, stockage » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-01: Configuration, logs, stockage »
 - [ ] **[E2]** Réaliser l'étape 2 « Chemins sûrs et outils de fichiers » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-02: Chemins sûrs et outils de fichiers »
 - [ ] **[E3]** Réaliser l'étape 3 « Blueprints et validateur » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-03: Blueprints et validateur »
