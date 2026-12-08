@@ -8,7 +8,7 @@
 | 1 | Configuration, logs, stockage | [x] | 2026-12-08 | `etape-01` |
 | 2 | Chemins sûrs et outils de fichiers | [x] | 2026-12-08 | `etape-02` |
 | 3 | Blueprints et validateur | [x] | 2026-12-08 | `etape-03` |
-| 4 | Client LLM et faux client | [ ] | | |
+| 4 | Client LLM et faux client | [x] | 2026-12-08 | `etape-04` |
 | 5 | Moteur Découverte | [ ] | | |
 | 6 | Moteur Construction | [ ] | | |
 | 7 | API REST et SSE | [ ] | | |
@@ -39,6 +39,9 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - `write_file` convertit `\r\n` et `\r` en `\n`. `delete_file` n'émet pas d'événement et laisse les dossiers vides.
 - `blueprints.render` : les lignes « Minimum de cas… » (valeurs du niveau demandé) closent chaque bloc de niveau.
 - Validateur : les « <path> : fichier non lisible en UTF-8 » précèdent V1 (V5 lit aussi ces fichiers) ; liens symboliques ignorés ; V13 numérote les lignes à l'intérieur du diagramme ; un bloc Mermaid jamais fermé n'est pas compté.
+- `llm.stream_message` : `on_text` est une fonction synchrone (l'appelant pousse dans une file avec `put_nowait`) ; sans elle, `text_stream` est quand même vidé.
+- `llm.check_models` journalise `models.check_failed` avec le modèle et le seul type d'erreur ; toute exception donne `False`.
+- `FakeClient.calls` garde une copie profonde des arguments : l'historique modifié ensuite ne change pas les assertions.
 
 ## Écarts aux specs
 

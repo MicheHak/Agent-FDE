@@ -29,7 +29,7 @@
 - [x] **[E1]** Réaliser l'étape 1 « Configuration, logs, stockage » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-01: Configuration, logs, stockage »
 - [x] **[E2]** Réaliser l'étape 2 « Chemins sûrs et outils de fichiers » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-02: Chemins sûrs et outils de fichiers »
 - [x] **[E3]** Réaliser l'étape 3 « Blueprints et validateur » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-03: Blueprints et validateur »
-- [ ] **[E4]** Réaliser l'étape 4 « Client LLM et faux client » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-04: Client LLM et faux client »
+- [x] **[E4]** Réaliser l'étape 4 « Client LLM et faux client » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-04: Client LLM et faux client »
 - [ ] **[E5]** Réaliser l'étape 5 « Moteur Découverte » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-05: Moteur Découverte »
 - [ ] **[E6]** Réaliser l'étape 6 « Moteur Construction » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-06: Moteur Construction »
 - [ ] **[E7]** Réaliser l'étape 7 « API REST et SSE » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-07: API REST et SSE »

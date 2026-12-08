@@ -13,3 +13,4 @@
 - **[E1]** config.py, logging_setup.py, storage.py + conftest — tests : 23/23 verts, ruff check et format propres. new_session() ne persiste pas (l'appelant sauve).
 - **[E2]** tools.py : safe_rel_path(path, output_dir), write/read/list/delete, execute — tests : 66/66 verts, ruff propre. finalize à brancher en E3.
 - **[E3]** blueprints.py (V1-V13), fake_llm.demo_dossier_files, finalize branché — tests : 125/125 verts, ruff check et format propres. Minimums répétés dans chaque bloc de render().
+- **[E4]** llm.py, prompts.py, FakeClient — tests : 144/144 verts, ruff check et format propres. on_text synchrone ; DemoClient pas encore écrit.

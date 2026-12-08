@@ -1,8 +1,107 @@
-"""Faux modèle : dossier de démonstration (le faux client arrive à l'étape 4)."""
+"""Faux modèle : client scénarisé et dossier de démonstration."""
 
+import copy
+import itertools
 import json
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
 
 from app import blueprints
+
+_CHUNK_CHARS = 12
+_tool_ids = itertools.count(1)
+
+
+@dataclass
+class FakeBlock:
+    type: str  # "text" | "tool_use"
+    text: str = ""
+    id: str = ""
+    name: str = ""
+    input: dict = field(default_factory=dict)
+
+
+@dataclass
+class FakeUsage:
+    input_tokens: int = 100
+    output_tokens: int = 50
+    cache_read_input_tokens: int = 0
+    cache_creation_input_tokens: int = 0
+
+
+@dataclass
+class FakeMessage:
+    content: list[FakeBlock]
+    stop_reason: str = "end_turn"
+    usage: FakeUsage = field(default_factory=FakeUsage)
+
+
+def text(t: str) -> FakeBlock:
+    return FakeBlock(type="text", text=t)
+
+
+def tool(name: str, input: dict, id: str | None = None) -> FakeBlock:
+    return FakeBlock(type="tool_use", id=id or f"toolu_{next(_tool_ids)}", name=name, input=input)
+
+
+def msg(*blocks: FakeBlock, stop_reason: str | None = None) -> FakeMessage:
+    if stop_reason is None:
+        stop_reason = "tool_use" if any(b.type == "tool_use" for b in blocks) else "end_turn"
+    return FakeMessage(content=list(blocks), stop_reason=stop_reason)
+
+
+class _FakeStream:
+    def __init__(self, message: FakeMessage):
+        self._message = message
+
+    @property
+    def text_stream(self) -> AsyncIterator[str]:
+        return self._chunks()
+
+    async def _chunks(self) -> AsyncIterator[str]:
+        for block in self._message.content:
+            if block.type != "text":
+                continue
+            for start in range(0, len(block.text), _CHUNK_CHARS):
+                yield block.text[start : start + _CHUNK_CHARS]
+
+    async def get_final_message(self) -> FakeMessage:
+        return self._message
+
+
+class FakeMessages:
+    def __init__(self, client: "FakeClient"):
+        self._client = client
+
+    @asynccontextmanager
+    async def stream(self, **kwargs) -> AsyncIterator[_FakeStream]:
+        yield _FakeStream(self._client._next(kwargs))
+
+
+class FakeModels:
+    async def retrieve(self, model_id: str) -> None:
+        return None
+
+
+class FakeClient:
+    """Chaque appel consomme un élément du script : message, exception ou callable(kwargs)."""
+
+    def __init__(self, script: list):
+        self._script = list(script)
+        self.calls: list[dict] = []
+        self.messages = FakeMessages(self)
+        self.models = FakeModels()
+
+    def _next(self, kwargs: dict) -> FakeMessage:
+        self.calls.append(copy.deepcopy(kwargs))
+        if not self._script:
+            raise AssertionError("script du faux client épuisé")
+        item = self._script.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item(kwargs) if callable(item) else item
+
 
 _PROCESS = """# Processus
 

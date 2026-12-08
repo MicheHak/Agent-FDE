@@ -1,6 +1,6 @@
 import pytest
 
-from app import config
+from app import config, llm
 
 
 @pytest.fixture(autouse=True)
@@ -10,3 +10,10 @@ def data_dir(tmp_path, monkeypatch):
     yield tmp_path
     monkeypatch.undo()
     config.reload()  # efface l'effet des tests qui relisent l'environnement
+
+
+@pytest.fixture(autouse=True)
+def reset_llm_client():
+    """Aucun client ne survit d'un test à l'autre."""
+    yield
+    llm.set_client(None)
