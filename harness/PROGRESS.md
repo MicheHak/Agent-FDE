@@ -11,3 +11,4 @@
 <!-- Format : - **[T1]** description — tests : n/n verts — note éventuelle -->
 - **[E0]** Socle du dépôt : arborescence, deps épinglées, sync_specs, PROGRESS racine — tests : 2/2 verts, ruff propre — Makefile non exécuté (make absent) ; ruff exclut harness/ et specs/.
 - **[E1]** config.py, logging_setup.py, storage.py + conftest — tests : 23/23 verts, ruff check et format propres. new_session() ne persiste pas (l'appelant sauve).
+- **[E2]** tools.py : safe_rel_path(path, output_dir), write/read/list/delete, execute — tests : 66/66 verts, ruff propre. finalize à brancher en E3.

@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | 0 | Socle du dépôt | [x] | 2026-12-08 | `etape-00` |
 | 1 | Configuration, logs, stockage | [x] | 2026-12-08 | `etape-01` |
-| 2 | Chemins sûrs et outils de fichiers | [ ] | | |
+| 2 | Chemins sûrs et outils de fichiers | [x] | 2026-12-08 | `etape-02` |
 | 3 | Blueprints et validateur | [ ] | | |
 | 4 | Client LLM et faux client | [ ] | | |
 | 5 | Moteur Découverte | [ ] | | |
@@ -34,6 +34,9 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - `config.py` : un entier invalide est mémorisé dans `invalid_vars`, journalisé en `WARNING` par `setup_logging()` (les logs ne sont pas encore configurés à l'import).
 - `pyproject.toml` : `src = ["backend"]` pour que `ruff` classe `app` en paquet local.
 - Les tests importent `referencing` (dépendance de `jsonschema`, non ajoutée aux listes) pour résoudre le `$ref` vers le schéma du brief.
+- `safe_rel_path(path, output_dir)` reçoit le dossier de sortie, nécessaire à son étape 7.
+- `tools.execute` ne persiste pas la session : l'appelant appelle `save()`. Une exception imprévue ne renvoie que son type (pas de chemin serveur ni de contenu).
+- `write_file` convertit `\r\n` et `\r` en `\n`. `delete_file` n'émet pas d'événement et laisse les dossiers vides.
 
 ## Écarts aux specs
 
