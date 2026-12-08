@@ -164,11 +164,14 @@ def summarize(results: list[dict], complete: bool) -> dict:
 class Budget:
     """Tokens consommés par le FDE, le simulateur et le juge."""
 
-    def __init__(self, limit: int):
-        self.limit, self.used = limit, 0
+    def __init__(self, limit: int, tokens_file: Path | None = None):
+        self.limit, self.used, self.tokens_file = limit, 0, tokens_file
 
     def add(self, usage: dict) -> None:
         self.used += sum(usage.values())
+        if self.tokens_file:  # lu par la campagne : à jour dès qu'on consomme
+            self.tokens_file.parent.mkdir(parents=True, exist_ok=True)
+            self.tokens_file.write_text(f"{self.used}\n", encoding="utf-8")
 
     def check(self) -> None:
         if self.used >= self.limit:
@@ -291,10 +294,15 @@ def _markdown(report: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-async def run(personas: list[dict], out: Path, max_tokens_total: int = DEFAULT_MAX_TOKENS) -> dict:
+async def run(
+    personas: list[dict],
+    out: Path,
+    max_tokens_total: int = DEFAULT_MAX_TOKENS,
+    tokens_file: Path | None = None,
+) -> dict:
     """Évalue les personas ; le rapport est réécrit après chacun."""
     out.mkdir(parents=True, exist_ok=True)
-    budget, results = Budget(max_tokens_total), []
+    budget, results = Budget(max_tokens_total, tokens_file), []
 
     def write(complete: bool) -> dict:
         report = {"summary": summarize(results, complete), "tokens": budget.used, "personas": results}
@@ -338,8 +346,10 @@ def main(argv: list[str] | None = None) -> int:
     if not config.ANTHROPIC_API_KEY:
         print("ANTHROPIC_API_KEY est absente : évaluation impossible.", file=sys.stderr)
         return 2
-    out = args.out or REPORTS_DIR / time.strftime("%Y%m%d-%H%M%S")
-    report = asyncio.run(run(load_personas(args.personas), out, args.max_tokens_total))
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    out = args.out or REPORTS_DIR / stamp
+    tokens_file = REPORTS_DIR / f"interview-{stamp}.tokens"
+    report = asyncio.run(run(load_personas(args.personas), out, args.max_tokens_total, tokens_file))
     print(f"Verdict : {report['summary']['verdict']} — rapport : {out / 'report.md'}")
     return 0 if report["summary"]["verdict"] == "RÉUSSI" else 1
 

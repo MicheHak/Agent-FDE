@@ -207,3 +207,29 @@ def test_personas_selection():
     assert len(evals.load_personas(None)) == 6
     with pytest.raises(SystemExit):
         evals.load_personas("inconnu")
+
+
+def test_main_writes_billed_tokens_for_the_campaign_cap(tmp_path, monkeypatch):
+    """Le fichier .tokens est dans evals/reports/, même avec --out, et vaut le total du rapport."""
+    monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "clé-factice")
+    monkeypatch.setattr(evals, "REPORTS_DIR", tmp_path / "reports")
+    monkeypatch.setattr(evals, "load_personas", lambda selection: [PERSONA])
+    llm.set_client(FakeClient(_script()))
+    assert evals.main(["--out", str(tmp_path / "out")]) == 0
+    (tokens_file,) = (tmp_path / "reports").glob("interview-*.tokens")
+    report = json.loads((tmp_path / "out/report.json").read_text(encoding="utf-8"))
+    assert int(tokens_file.read_text()) == report["tokens"] > 0
+
+
+async def test_tokens_are_written_as_soon_as_they_are_consumed(tmp_path, monkeypatch):
+    """Une exécution coupée au milieu laisse quand même sa consommation."""
+    tokens_file = tmp_path / "reports" / "interview-x.tokens"
+    llm.set_client(FakeClient([msg(text("Qui ?"))]))
+
+    async def cut(*args):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(evals, "_ask", cut)
+    with pytest.raises(KeyboardInterrupt):
+        await evals.run([PERSONA], tmp_path, tokens_file=tokens_file)
+    assert int(tokens_file.read_text()) > 0
