@@ -17,7 +17,7 @@
 | 10 | Essai réel (clé API) | [ ] | | |
 | 11 | Évaluations d'entretien | [ ] | | |
 | 12 | Évaluations de dossier | [ ] | | |
-| 13 | Durcissement, documentation, livraison | [ ] | | |
+| 13 | Durcissement, documentation, livraison | [x] | 2026-12-08 | `etape-13` |
 
 La colonne « Commit » donne le préfixe du message de commit de l'étape.
 
@@ -76,6 +76,8 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - `add_user_message` fusionne aussi avec un dernier message `user` au contenu texte (tour interrompu), pour ne jamais avoir deux `user` consécutifs.
 - Étape 13, point 2 : `tests/test_exploitation.py` reste sans Docker (faux `docker`) ; les mêmes essais ont été rejoués à la main sur la pile Compose le 2026-12-08 (voir « Définition de fini »).
 - Étape 13, point 3 : la section « Coûts constatés » du README ne contient aucune mesure (étapes 10 à 12 en attente de clé). À remplir après l’étape 12.
+- Étape 13, Vérifier : le `grep` des clés n'est pas vide. Il trouve le motif de détection de `backend/app/blueprints.py` (règle V5) et la ligne de ce fichier qui le cite ; aucune clé réelle.
+- Étape 13, point 6 : tag `v1.0.0` non posé, laissé à l'humain après les étapes 10 à 12.
 
 ## Blocages
 
@@ -95,7 +97,7 @@ Aucun.
 Checklist de `specs/13-definition-of-done.md`, déroulée le 2026-12-08. Exécutions du jour : `ruff check .` et `ruff format --check .` propres ; `pytest -m "not e2e" --cov --cov-fail-under=80` vert (couverture 99 %) ; `pytest -m e2e` vert ; `docker compose build` réussi ; pile Compose démarrée en mode démo (`DOMAIN=:80`) puis supprimée avec ses volumes. La clé API manque : les lignes qui en dépendent restent décochées.
 
 ### Fonctionnel
-- [ ] US-01 à US-12 de `03-specs-fonctionnelles.md` : chaque critère d'acceptation couvert par un test ou une vérification notée — Écart : US-03 CA2 et CA4, US-06 CA2 et US-09 CA2 dépendent du modèle réel (évals non jouées) ; aucun test pour US-03 CA5 côté saisie (texte remis), US-08 CA2 (diagramme invalide) et US-12 CA2 (mention de conservation). La revue critère par critère des autres reste à faire.
+- [ ] US-01 à US-12 de `03-specs-fonctionnelles.md` : chaque critère d'acceptation couvert par un test ou une vérification notée — Écart : US-03 CA2 et CA4, US-06 CA2 et US-09 CA2 dépendent du modèle réel (évals non jouées faute de clé). Les autres critères sont couverts (« Revue des critères US » ci-dessous).
 - [x] Scénarios E1 à E10 (`15-tests-et-faux-client.md`) réussis — Preuve : `tests/e2e/test_ui.py` (`test_e1_new_project` à `test_e10_modification`).
 - [ ] Les trois niveaux produisent un dossier accepté par le validateur avec la vraie API (étape 12) — Écart : en attente de clé.
 - [ ] Un dossier généré de chaque niveau se construit et démarre avec `docker compose` (X3) — Écart : en attente de clé (aucun dossier généré par le vrai modèle).
@@ -133,6 +135,23 @@ Checklist de `specs/13-definition-of-done.md`, déroulée le 2026-12-08. Exécut
 - [x] README complet (sections listées à l'étape 13) — Preuve : `tests/test_readme.py::test_sections_in_order` ; coûts non mesurés faute de clé.
 - [x] `PROGRESS.md` à jour : décisions, écarts, réglages des prompts, consommation de tokens — Preuve : sections de ce fichier.
 - [ ] `CHANGELOG.md` en 1.0.0 ; tag `v1.0.0` — Écart : `CHANGELOG.md` fait ; tag laissé à l'humain, après les vérifications avec la vraie API.
+
+### Revue des critères US
+
+| Critères | Preuve |
+|---|---|
+| US-01 CA1 à CA4 | `test_auth`, `test_login_screen`, `test_login_rate_limit`, `test_startup_warns_without_password` ; comparaison en temps constant lue dans `main.py` (`hmac.compare_digest`) |
+| US-02 CA1 à CA3 | `test_e1_new_project`, `test_e7_reload_keeps_state`, `test_list_sessions_sorted_by_update` |
+| US-03 CA1, CA3, CA5, CA6 | `test_e2_streaming_and_level`, `test_set_level`, `test_exception_restores_history`, `test_failed_turn_restores_the_typed_text`, `test_turn_survives_client_disconnect` |
+| US-04 CA1 à CA4 | `test_e3_build_starts`, `test_e4_dossier_ready`, `test_full_journey` (construction en tâche de fond, sans client connecté) |
+| US-05 CA1 à CA3 | `test_full_journey`, `test_e6_download`, `test_demo_dossier_is_valid` |
+| US-06 CA1, CA3 | `test_modification`, `test_e10_modification` |
+| US-07 CA1, CA2 | `test_restart_during_build_then_resume`, `test_resume_after_cut` |
+| US-08 CA1, CA2 | `test_e5_mermaid_preview`, `test_e8_no_script_injection`, `test_invalid_diagram_shows_source_and_warning` |
+| US-09 CA1, CA3 | `test_reopen_keeps_files`, `test_build_error_offers_resume`, `test_relaunch_with_existing_files` |
+| US-10 CA1, CA2 | `test_login_screen`, `test_e1_new_project` |
+| US-11 CA1 à CA3 | `test_token_budget`, `test_max_turns`, `test_queue`, `test_header_shows_tokens_and_cost` |
+| US-12 CA1, CA2 | `test_purge_older_than`, `test_retention_is_shown_under_the_project_list` |
 
 ## Consommation de tokens
 

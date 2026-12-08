@@ -46,4 +46,4 @@
 - [x] **[E13f]** Étape 13, points 3 et 4 : README final et `CHANGELOG.md` 1.0.0
 - [x] **[E13g1]** Part sans Docker de E13g : checklist de specs/13 (preuve ou écart par ligne) et vérifications locales
 - [x] **[E13g]** Étape 13, points 5 et Vérifier : checklist de specs/13 dans le PROGRESS.md racine (tag `v1.0.0` laissé à l'humain)
-- [ ] **[E13]** Réaliser l'étape 13 « Durcissement, documentation, livraison » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-13: Durcissement, documentation, livraison » — traite aussi tout ce qui ne demande pas de clé des étapes 10 à 12 laissées en attente
+- [x] **[E13]** Réaliser l'étape 13 « Durcissement, documentation, livraison » de specs/12-plan-de-realisation.md : Lire, Produire, Faire, Tests, puis toutes les commandes Vérifier au vert ; commit « etape-13: Durcissement, documentation, livraison » — traite aussi tout ce qui ne demande pas de clé des étapes 10 à 12 laissées en attente

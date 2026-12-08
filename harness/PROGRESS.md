@@ -19,11 +19,7 @@
 - [E7] API REST/SSE, couverture 99 %, 206/206.
 - [E8] front et DemoClient, 207/207, e2e 13/13.
 - **[E9]** NON cochée : fichiers Docker/CI/sauvegarde + test_deploy livrés, 214/214, ruff propre. Vérifier bloqué (docker.sock refusé, voir BUGS). Si `docker ps` échoue encore : passer à E10.
-- **[E10]** En attente de clé : aucun appel réel, noté dans PROGRESS racine (tableau non coché). Case cochée selon SPEC critère 1. E9 toujours bloquée (docker.sock refusé) — tests : 214/214 verts, ruff propre.
-- **[E11]** En attente de clé : aucune évaluation exécutée, part sans clé reportée à E13. Case cochée (consigne TODO). E9 toujours bloquée (docker.sock refusé) — tests : 214/214 verts, ruff propre.
-- **[E12]** En attente de clé : aucune évaluation exécutée, part sans clé reportée à E13. Case cochée (consigne TODO). E9 toujours bloquée (docker.sock refusé) — tests : 214/214 verts, ruff propre.
-- **[E9]** Retouches d'examen : inapplicables, docker.sock toujours refusé ; case laissée non cochée. test_deploy 7/7, compose config OK. Action humaine : voir BUGS (accès Docker, image alpine).
-- **[E9]** Retouches d'examen (2e rapport) : docker.sock toujours refusé, non cochée. test_deploy 7/7, compose config OK (.env temporaire). Action humaine requise (BUGS) ; sans elle, passer à E13.
+- [E10-E12] en attente de clé, aucun appel réel. [E9] longtemps bloquée (docker.sock), 214/214.
 - **[E13a]** E9 toujours bloquée (docker.sock refusé) ; E13 découpée en a-g. docs/securite.md (M1-M11) + test_securite (preuves vérifiées) — tests : 217/217 verts, ruff propre. Texte anti-données personnelles absent du front : E13b.
 - **[E13b]** E9 toujours bloquée (docker.sock refusé). Rappel #privacy-hint sous la saisie tant que le projet n'a aucun message — e2e 14/14 (nouveau test rouge avant), 217/217, ruff propre.
 - **[E13c]** E9 toujours bloquée (docker.sock refusé). evals/run_interview_evals.py (D1-D9, simulateur, juge, rapport) testé au faux client, jamais lancé sur l'API — tests : 235/235 verts, ruff propre. Interprétations D3-D5 : PROGRESS racine.
@@ -33,3 +29,4 @@
 - **[E13g1]** Checklist specs/13 dans PROGRESS racine + 2 tests (checklist, coût affiché) — 255/255, e2e 15/15, ruff propre. E9, E13g, E13 : docker.sock refusé, action humaine requise.
 - **[E9]** Docker accessible : bloc « Vérifier » joué en entier (healthy, 401/[], en-têtes, UID, lecture seule, sauvegarde, SSE via Caddy) — 255 verts, ruff propre. Checklist specs/13 à actualiser en E13g.
 - **[E13g]** Essais Compose réels (build, reprise, sauvegarde/restauration, purge, en-têtes, conteneur, secrets) ; checklist specs/13 actualisée, reste clé/recette/tag/US — 256/256, e2e 15/15, ruff propre.
+- **[E13]** 4 tests e2e (US-03 CA5, US-08 CA2, US-12 CA2), rouges front cassé ; revue des US. Vérifier : ruff, 256/256, e2e 19/19, Compose healthy. grep : motif V5 seul. Tag laissé à l'humain. COMPLETE.

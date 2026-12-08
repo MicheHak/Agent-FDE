@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from app import config, storage
+
 pytestmark = pytest.mark.e2e
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -297,4 +299,51 @@ def test_header_shows_tokens_and_cost(browser, tmp_path):
         page.click("#btn-new")
         send(page, "Je veux suivre mes concurrents")
         expect(page.locator("#usage")).to_have_text(re.compile(r"↓ .*↑ · ≈ \d+,\d{2} \$"))
+        page.close()
+
+
+def test_failed_turn_restores_the_typed_text(browser, tmp_path):
+    """US-03 CA5 : le tour échoue, le message d'erreur s'affiche et la saisie est remise."""
+    frame = 'data: {"type": "error", "message": "Le service est indisponible."}\n\n'
+    with server(tmp_path) as url:
+        page = new_page(browser, url)
+        page.route("**/messages", lambda r: r.fulfill(content_type="text/event-stream", body=frame))
+        page.click("#btn-new")
+        send(page, "Je veux suivre mes concurrents")
+        expect(page.locator(".toast")).to_have_text("Le service est indisponible.")
+        expect(page.locator("#input")).to_have_value("Je veux suivre mes concurrents")
+        expect(page.locator("#input")).to_be_enabled()
+        page.close()
+
+
+def test_invalid_diagram_shows_source_and_warning(browser, tmp_path, monkeypatch):
+    """US-08 CA2 : un diagramme invalide ne casse pas le reste de l'aperçu."""
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    text = "```mermaid\nflowchart LR\n  A -->\n```\n\nSuite du document.\n"
+    session = storage.new_session()
+    session.update(phase="done", files=[{"path": "schema.md", "bytes": len(text)}])
+    storage.save(session)
+    out = storage.out_dir(session["id"])
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "schema.md").write_text(text, encoding="utf-8")
+    with server(tmp_path) as url:
+        page = new_page(browser, url)
+        page.click('#file-list button[data-path="schema.md"]')
+        body = page.locator("#preview-body")
+        expect(body.locator(".alert")).to_have_text("Diagramme non affichable", timeout=15_000)
+        expect(body.locator("pre code.language-mermaid")).to_contain_text("A -->")
+        expect(body).to_contain_text("Suite du document.")
+        expect(body.locator("svg")).to_have_count(0)
+        page.close()
+
+
+@pytest.mark.parametrize(("days", "text"), [("90", "Projets conservés 90 jours"), ("0", "")])
+def test_retention_is_shown_under_the_project_list(browser, tmp_path, days, text):
+    """US-12 CA2 : la durée de conservation figure au bas de la liste, si elle est définie."""
+    with server(tmp_path, RETENTION_DAYS=days) as url:
+        page = new_page(browser, url)
+        expect(page.locator(".banner")).to_be_visible()  # configuration chargée
+        mention = page.locator("#retention")
+        expect(mention).to_have_text(text)
+        expect(mention).to_be_visible(visible=bool(text))
         page.close()
