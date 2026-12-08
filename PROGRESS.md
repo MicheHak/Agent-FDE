@@ -74,6 +74,7 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - Logs `discovery.level` et `discovery.build_started` : le champ `level` de la spec 09 est nommé `project_level`, `level` étant déjà la sévérité de chaque ligne JSON.
 - Restauration après erreur : copie complète de `messages` au lieu de `del messages[n_msg:]`, qui laisserait le texte ajouté au dernier message après une réouverture.
 - `add_user_message` fusionne aussi avec un dernier message `user` au contenu texte (tour interrompu), pour ne jamais avoir deux `user` consécutifs.
+- Étape 13, point 2 : essais d'exploitation faits sans Docker (`tests/test_exploitation.py` : vrai serveur Uvicorn en mode démo, arrêt par SIGTERM ; sauvegarde et restauration avec un faux `docker` sur un dossier temporaire, `chown` neutralisé). Restent à jouer avec Docker : volume réel, image `alpine`, `chown`, `docker compose restart`.
 
 ## Blocages
 

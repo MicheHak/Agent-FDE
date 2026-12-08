@@ -11,13 +11,13 @@
 <!-- Format : - **[T1]** description — tests : n/n verts — note éventuelle -->
 - [E0] socle du dépôt, 2/2.
 - [E1] config, logs, stockage, 23/23.
-- **[E2]** tools.py : safe_rel_path(path, output_dir), write/read/list/delete, execute — tests : 66/66 verts, ruff propre. finalize à brancher en E3.
-- **[E3]** blueprints.py (V1-V13), fake_llm.demo_dossier_files, finalize branché — tests : 125/125 verts, ruff check et format propres. Minimums répétés dans chaque bloc de render().
-- **[E4]** llm.py, prompts.py, FakeClient — tests : 144/144 verts, ruff check et format propres. on_text synchrone ; DemoClient pas encore écrit.
-- **[E5]** discovery.py, build.py (start/cancel vides pour E6) — tests : 173/173 verts, ruff check et format propres. Verrou par session laissé à E7 ; champ de log project_level.
-- **[E6]** build.py complet ; cancel et reopen asynchrones — tests : 187/187 verts, ruff check et format propres. E7 : en file d'attente, phase encore done/error (voir PROGRESS racine).
-- **[E7]** main.py (REST, SSE, zip, lifespan), tests API/SSE, couverture min 80 — tests : 206/206 verts, couverture 99 %, ruff propre ; health/config vérifiés au curl. Démo sans DemoClient jusqu'à E8.
-- **[E8]** Front web (index, styles, app.js, vendor), DemoClient, e2e E1-E10 + captures — tests : 207/207 verts, e2e 13/13 (Chrome système), ruff propre. test_api attend désormais DemoClient.
+- [E2] tools.py, 66/66.
+- [E3] validateur V1-V13, 125/125.
+- [E4] llm, prompts, FakeClient, 144/144.
+- [E5] discovery.py, 173/173.
+- [E6] build.py complet, 187/187.
+- [E7] API REST/SSE, couverture 99 %, 206/206.
+- [E8] front et DemoClient, 207/207, e2e 13/13.
 - **[E9]** NON cochée : fichiers Docker/CI/sauvegarde + test_deploy livrés, 214/214, ruff propre. Vérifier bloqué (docker.sock refusé, voir BUGS). Si `docker ps` échoue encore : passer à E10.
 - **[E10]** En attente de clé : aucun appel réel, noté dans PROGRESS racine (tableau non coché). Case cochée selon SPEC critère 1. E9 toujours bloquée (docker.sock refusé) — tests : 214/214 verts, ruff propre.
 - **[E11]** En attente de clé : aucune évaluation exécutée, part sans clé reportée à E13. Case cochée (consigne TODO). E9 toujours bloquée (docker.sock refusé) — tests : 214/214 verts, ruff propre.
@@ -28,3 +28,4 @@
 - **[E13b]** E9 toujours bloquée (docker.sock refusé). Rappel #privacy-hint sous la saisie tant que le projet n'a aucun message — e2e 14/14 (nouveau test rouge avant), 217/217, ruff propre.
 - **[E13c]** E9 toujours bloquée (docker.sock refusé). evals/run_interview_evals.py (D1-D9, simulateur, juge, rapport) testé au faux client, jamais lancé sur l'API — tests : 235/235 verts, ruff propre. Interprétations D3-D5 : PROGRESS racine.
 - **[E13d]** E9 toujours bloquée (docker.sock refusé). evals/run_dossier_evals.py (X1-X6, zip, budget) testé au faux client et faux Docker, jamais lancé en réel — tests : 242/242 verts, ruff propre.
+- **[E13e]** E9 toujours bloquée (docker.sock refusé). test_exploitation : redémarrage/reprise, sauvegarde/restauration (faux docker), purge, vrai serveur démo ; rouges si le comportement est cassé — 245 tests verts, ruff propre.
