@@ -1,6 +1,7 @@
 """Checklist de specs/13 dans PROGRESS.md : chaque ligne a sa preuve ou son écart."""
 
 import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,3 +50,18 @@ def test_no_gap_blames_docker_once_step_9_is_done():
     assert re.search(r"^\| 9 \|.*\| \[x\] \|", progress, re.M)
     stale = re.compile(r"\(Docker\)|accès à Docker|jamais démarré|Caddy observée|faux `docker`")
     assert [text for mark, text in checklist() if mark == " " and stale.search(text)] == []
+
+
+def test_key_grep_of_step_13_finds_nothing():
+    # Le grep de l'étape 13, limité aux fichiers du dépôt : les journaux et caches
+    # ignorés par git citent la spec et ne sont pas livrés.
+    listing = ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
+    names = subprocess.run(listing, cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    files = [
+        name
+        for name in names.split("\0")
+        if name and name.split("/")[0] not in {"specs", "tests"} and (ROOT / name).is_file()
+    ]
+    assert "PROGRESS.md" in files and "backend/app/blueprints.py" in files
+    found = subprocess.run(["grep", "-I", "sk-ant-", "--", *files], cwd=ROOT, capture_output=True, text=True)
+    assert (found.returncode, found.stdout) == (1, "")

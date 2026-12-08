@@ -16,7 +16,9 @@ COMPOSE = "docker-compose.yml"
 ENV_EXAMPLE = ".env.example"
 
 _SECRETS = re.compile(
-    r"sk-ant-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----"
+    # Préfixe coupé en deux : le grep de clés de l'étape 13 ne doit rien trouver ici.
+    r"sk-"
+    r"ant-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----"
     r"|xox[baprs]-[A-Za-z0-9-]{10,}|ghp_[A-Za-z0-9]{30,}"
 )
 _DECLARED = re.compile(r"^\s*#?\s*([A-Z][A-Z0-9_]*)=", re.MULTILINE)

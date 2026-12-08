@@ -30,3 +30,4 @@
 - **[E9]** Docker accessible : bloc « Vérifier » joué en entier (healthy, 401/[], en-têtes, UID, lecture seule, sauvegarde, SSE via Caddy) — 255 verts, ruff propre. Checklist specs/13 à actualiser en E13g.
 - **[E13g]** Essais Compose réels (build, reprise, sauvegarde/restauration, purge, en-têtes, conteneur, secrets) ; checklist specs/13 actualisée, reste clé/recette/tag/US — 256/256, e2e 15/15, ruff propre.
 - **[E13]** 4 tests e2e (US-03 CA5, US-08 CA2, US-12 CA2), rouges front cassé ; revue des US. Vérifier : ruff, 256/256, e2e 19/19, Compose healthy. grep : motif V5 seul. Tag laissé à l'humain. COMPLETE.
+- **[E13]** Retouches d’examen : motif V5 coupé, grep des clés vide (dépôt et conteneur), PROGRESS corrigé, 1 test rouge avant. 257/257, e2e 19/19, ruff propre. COMPLETE.

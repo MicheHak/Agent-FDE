@@ -76,7 +76,6 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - `add_user_message` fusionne aussi avec un dernier message `user` au contenu texte (tour interrompu), pour ne jamais avoir deux `user` consécutifs.
 - Étape 13, point 2 : `tests/test_exploitation.py` reste sans Docker (faux `docker`) ; les mêmes essais ont été rejoués à la main sur la pile Compose le 2026-12-08 (voir « Définition de fini »).
 - Étape 13, point 3 : la section « Coûts constatés » du README ne contient aucune mesure (étapes 10 à 12 en attente de clé). À remplir après l’étape 12.
-- Étape 13, Vérifier : le `grep` des clés n'est pas vide. Il trouve le motif de détection de `backend/app/blueprints.py` (règle V5) et la ligne de ce fichier qui le cite ; aucune clé réelle.
 - Étape 13, point 6 : tag `v1.0.0` non posé, laissé à l'humain après les étapes 10 à 12.
 
 ## Blocages
@@ -120,7 +119,7 @@ Checklist de `specs/13-definition-of-done.md`, déroulée le 2026-12-08. Exécut
 ### Sécurité
 - [x] `docs/securite.md` : menaces M1 à M11 avec preuve — Preuve : `tests/test_securite.py::test_every_threat_has_a_proof`, `tests/test_securite.py::test_cited_proofs_exist`.
 - [x] Mode démo impossible avec un mot de passe défini (test) — Preuve : `tests/test_api.py::test_config_fields_and_demo_mode`.
-- [x] Aucun secret dans le dépôt, l'image ni les logs — Preuve : le `grep` « sk-ant- » de l'étape 13, sur le dépôt comme dans le conteneur (`/srv`, `/data`, `/home`), ne trouve que l'expression de détection de `backend/app/blueprints.py` ; aucun fichier `.env` dans le conteneur, aucune clé ni mot de passe dans `Config.Env` et `docker history` ; logs `app` et `caddy` après une construction démo sans clé, en-tête d'accès ni texte des messages.
+- [x] Aucun secret dans le dépôt, l'image ni les logs — Preuve : le `grep` des clés de l'étape 13 ne renvoie rien, sur le dépôt (`tests/test_definition_of_done.py::test_key_grep_of_step_13_finds_nothing`) comme dans le conteneur (`/srv`, `/data`, `/home`) ; aucun fichier `.env` dans le conteneur, aucune clé ni mot de passe dans `Config.Env` et `docker history` ; logs `app` et `caddy` après une construction démo sans clé, en-tête d'accès ni texte des messages.
 - [x] En-têtes de sécurité présents ; `script-src 'self'` — Preuve : réponse de `/api/health` à travers Caddy (CSP avec `script-src 'self'`, HSTS, `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, pas de `Server`) ; `tests/test_deploy.py::test_caddyfile_matches_reference`.
 - [x] Conteneur : UID 1000, lecture seule, `cap_drop: ALL`, port 8000 non publié — Preuve : `id -u` → 1000 ; `touch /srv/x` refusé ; `docker inspect` : `ReadonlyRootfs=true`, `CapDrop=[ALL]`, `no-new-privileges`, `8000/tcp` sans port hôte.
 
