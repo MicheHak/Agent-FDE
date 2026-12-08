@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent FDE — maquette de référence (état « Dossier prêt »)</title>
+<!--
+  MAQUETTE STATIQUE DE RÉFÉRENCE.
+  Le CSS ci-dessous est la base de frontend/styles.css : le reprendre tel quel (jetons, composants),
+  puis ajouter ce qui manque (fenêtre modale d'aperçu, tiroirs mobiles, écran de connexion).
+  Les classes et identifiants sont ceux attendus par 14-charte-ui.md.
+-->
+<style>
+:root {
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --surface-2: #faf9f6;
+  --border: #e3e0d8;
+  --border-strong: #cfcbc0;
+  --text: #1c1b18;
+  --text-2: #5d5a52;
+  --text-3: #8a867c;
+  --accent: #0f5c4d;
+  --accent-hover: #0b4a3e;
+  --accent-soft: #e4f0ec;
+  --user-bubble: #edf1f7;
+  --warn: #9a5b00;
+  --warn-soft: #fbf1dd;
+  --danger: #a3261e;
+  --danger-soft: #fbe9e7;
+  --ok: #1d6b3a;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 2px rgba(28, 27, 24, .06), 0 4px 16px rgba(28, 27, 24, .05);
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--font); }
+button { font: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* --- Structure --- */
+.app { display: grid; grid-template-rows: 52px 1fr; height: 100vh; }
+.topbar { display: flex; align-items: center; gap: 12px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.brand { font-weight: 650; letter-spacing: -.01em; }
+.brand small { font-weight: 400; color: var(--text-3); margin-left: 8px; }
+.topbar .spacer { flex: 1; }
+.usage { font: 12px var(--mono); color: var(--text-2); white-space: nowrap; }
+.layout { display: grid; grid-template-columns: 250px minmax(0, 1fr) 330px; min-height: 0; }
+.sidebar, .panel { background: var(--surface-2); overflow-y: auto; padding: 14px; }
+.sidebar { border-right: 1px solid var(--border); }
+.panel { border-left: 1px solid var(--border); }
+.main { display: grid; grid-template-rows: 1fr auto; min-height: 0; }
+
+/* --- Boutons --- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); }
+.btn:hover { background: var(--surface-2); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-block { width: 100%; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+
+/* --- Liste des projets --- */
+.session-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.session-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--radius-sm); color: var(--text-2); }
+.session-item:hover { background: #efede7; }
+.session-item.active { background: var(--accent-soft); color: var(--text); font-weight: 550; }
+.session-item .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--text-3); }
+.dot.discovery { background: #3b6fb5; }
+.dot.building { background: var(--warn); animation: pulse 1.2s infinite; }
+.dot.done { background: var(--ok); }
+.dot.error { background: var(--danger); }
+@keyframes pulse { 50% { opacity: .35; } }
+
+/* --- Chat --- */
+.chat { overflow-y: auto; padding: 24px 0; }
+.chat-inner { max-width: 760px; margin: 0 auto; padding: 0 20px; display: grid; gap: 18px; }
+.msg { display: grid; gap: 4px; }
+.msg .who { font-size: 12px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
+.msg .body { line-height: 1.6; }
+.msg .body p { margin: 0 0 .6em; }
+.msg .body p:last-child { margin-bottom: 0; }
+.msg.user .body { background: var(--user-bubble); border-radius: var(--radius); padding: 10px 14px; justify-self: end; max-width: 85%; }
+.msg.user .who { justify-self: end; }
+.msg.system .body { font-size: 13px; color: var(--text-2); background: var(--warn-soft); border-radius: var(--radius-sm); padding: 8px 12px; }
+.msg .body em:last-child { color: var(--text-3); font-size: 13px; }
+.msg .body pre { background: #f1efe9; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; overflow-x: auto; font: 13px/1.5 var(--mono); }
+.msg .body code { font: 13px var(--mono); background: #f1efe9; padding: 1px 4px; border-radius: 4px; }
+.msg .body pre code { background: none; padding: 0; }
+.cursor::after { content: "▍"; color: var(--accent); animation: pulse 1s infinite; }
+
+/* --- Saisie --- */
+.composer { border-top: 1px solid var(--border); background: var(--surface); padding: 12px 20px 16px; }
+.composer-inner { max-width: 760px; margin: 0 auto; display: flex; gap: 10px; align-items: flex-end; }
+.composer textarea { flex: 1; resize: none; min-height: 44px; max-height: 200px; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); font: inherit; background: var(--surface); color: var(--text); }
+.composer textarea:disabled { background: var(--surface-2); }
+.hint { max-width: 760px; margin: 6px auto 0; font-size: 12px; color: var(--text-3); }
+
+/* --- Panneau de droite --- */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; box-shadow: var(--shadow); }
+.card h3 { margin: 0 0 10px; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .05em; color: var(--text-3); }
+.stepper { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.stepper li { display: flex; align-items: center; gap: 10px; color: var(--text-3); }
+.stepper .num { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 650; border: 1.5px solid var(--border-strong); }
+.stepper li.done { color: var(--text-2); }
+.stepper li.done .num { background: var(--accent); border-color: var(--accent); color: #fff; }
+.stepper li.current { color: var(--text); font-weight: 600; }
+.stepper li.current .num { border-color: var(--accent); color: var(--accent); }
+.stepper li.failed .num { background: var(--danger); border-color: var(--danger); color: #fff; }
+.badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 650; letter-spacing: .03em; }
+.badge.poc { background: #e8eef8; color: #2b4f86; }
+.badge.equipe { background: var(--accent-soft); color: var(--accent); }
+.badge.production { background: #f3e8f6; color: #6a2a7c; }
+.muted { color: var(--text-2); font-size: 13px; margin: 8px 0 0; }
+.file-list { list-style: none; margin: 0; padding: 0; font: 13px var(--mono); }
+.file-list .dir { color: var(--text-3); margin-top: 8px; }
+.file-list button { all: unset; cursor: pointer; display: flex; width: 100%; gap: 8px; padding: 3px 6px; border-radius: 4px; box-sizing: border-box; }
+.file-list button:hover { background: var(--accent-soft); }
+.file-list .size { margin-left: auto; color: var(--text-3); }
+.log { list-style: none; margin: 0; padding: 0; font-size: 12.5px; color: var(--text-2); display: grid; gap: 4px; max-height: 220px; overflow-y: auto; }
+.log time { font-family: var(--mono); color: var(--text-3); margin-right: 6px; }
+.alert { background: var(--danger-soft); color: var(--danger); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 13px; margin-bottom: 10px; }
+
+/* --- Mobile : tiroirs --- */
+.only-mobile { display: none; }
+@media (max-width: 1100px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .sidebar, .panel { position: fixed; top: 52px; bottom: 0; width: min(330px, 88vw); z-index: 20; transition: transform .2s; box-shadow: var(--shadow); }
+  .sidebar { left: 0; transform: translateX(-105%); }
+  .panel { right: 0; transform: translateX(105%); }
+  .sidebar.open, .panel.open { transform: none; }
+  .only-mobile { display: inline-flex; }
+  .brand small { display: none; }
+  .topbar { gap: 8px; padding: 0 10px; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <button class="btn only-mobile" id="btn-sidebar" aria-label="Projets">☰</button>
+    <div class="brand">FDE <small>Forward Deployed Engineer</small></div>
+    <div class="spacer"></div>
+    <div class="usage" id="usage" title="Tokens consommés par ce projet">412k ↓ · 96k ↑ · ≈ 4,10 $</div>
+    <button class="btn only-mobile" id="btn-panel" aria-label="Dossier">▤</button>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar" id="sidebar" aria-label="Projets">
+      <button class="btn btn-primary btn-block" id="btn-new">+ Nouveau projet</button>
+      <ul class="session-list" id="session-list">
+        <li class="session-item active"><span class="dot done"></span><span class="title">Agent de tri des tickets support</span></li>
+        <li class="session-item"><span class="dot building"></span><span class="title">Assistant clients banque</span></li>
+        <li class="session-item"><span class="dot discovery"></span><span class="title">Veille concurrentielle</span></li>
+        <li class="session-item"><span class="dot error"></span><span class="title">Rapprochement factures</span></li>
+      </ul>
+    </nav>
+
+    <main class="main">
+      <div class="chat" id="chat">
+        <div class="chat-inner" id="chat-inner">
+          <div class="msg assistant"><div class="who">FDE</div><div class="body"><p>Bonjour, je suis votre <strong>Forward Deployed Engineer</strong>. Je vais vous poser quelques questions pour comprendre votre besoin, puis je vous livrerai un dossier complet, prêt à déployer, pour l'agent IA qu'il vous faut.</p><p><strong>Pour commencer : quel problème voulez-vous résoudre, et pour qui ?</strong></p></div></div>
+          <div class="msg user"><div class="who">Vous</div><div class="body"><p>On croule sous les tickets, je veux un agent qui trie et propose des réponses.</p></div></div>
+          <div class="msg assistant"><div class="who">FDE</div><div class="body"><p>Compris : soulager l'équipe support sur le tri et la rédaction. Deux questions pour cadrer :</p><ol><li>Combien de tickets recevez-vous par jour, et dans quel outil (Zendesk, Freshdesk, autre) ?</li><li>L'agent doit-il envoyer la réponse lui-même, ou préparer un brouillon qu'une personne valide ?</li></ol><p><em>Découverte · niveau à déterminer</em></p></div></div>
+          <div class="msg system"><div class="body">Brief validé — construction du dossier lancée. Vous pouvez fermer cette page, elle continue.</div></div>
+          <div class="msg assistant"><div class="who">FDE</div><div class="body"><p><strong>Dossier prêt.</strong></p><p>Le dossier contient 33 fichiers : documentation de cadrage et d'architecture, code de l'agent avec Zendesk et Notion en mode simulé, 22 cas d'évaluation, tests et CI.</p><p><strong>À compléter par vous :</strong></p><ul><li>Clé API Anthropic dans <code>.env</code></li><li>Accès Zendesk puis <code>ZENDESK_MODE=live</code></li></ul><p><strong>Pour déployer :</strong></p><pre><code>cp .env.example .env
+docker compose up -d --build</code></pre></div></div>
+        </div>
+      </div>
+      <div class="composer">
+        <div class="composer-inner">
+          <textarea id="input" rows="1" placeholder="Demander une modification du dossier…"></textarea>
+          <button class="btn btn-primary" id="btn-send">Envoyer</button>
+        </div>
+        <div class="hint">Entrée pour envoyer · Maj + Entrée pour un saut de ligne</div>
+      </div>
+    </main>
+
+    <aside class="panel" id="panel" aria-label="Dossier">
+      <div class="card">
+        <h3>Avancement</h3>
+        <ol class="stepper" id="stepper">
+          <li class="done"><span class="num">✓</span>Découverte</li>
+          <li class="done"><span class="num">✓</span>Construction</li>
+          <li class="current"><span class="num">3</span>Dossier prêt</li>
+        </ol>
+      </div>
+      <div class="card" id="level-card">
+        <h3>Niveau</h3>
+        <span class="badge equipe">ÉQUIPE</span>
+        <p class="muted">Outil interne quotidien avec intégration Zendesk.</p>
+      </div>
+      <div class="card">
+        <h3>Actions</h3>
+        <button class="btn btn-primary btn-block" id="btn-download">Télécharger le dossier (.zip)</button>
+        <button class="btn btn-block" id="btn-reopen" style="margin-top:8px">Reprendre l'entretien</button>
+        <!-- En phase error : <div class="alert">…</div> + bouton #btn-resume « Reprendre la construction » -->
+      </div>
+      <div class="card">
+        <h3>Fichiers (33)</h3>
+        <ul class="file-list" id="file-list">
+          <li><button><span>README.md</span><span class="size">5,2 Ko</span></button></li>
+          <li class="dir">docs/</li>
+          <li><button><span>00-synthese.md</span><span class="size">4,1 Ko</span></button></li>
+          <li><button><span>02-process-mapping.md</span><span class="size">6,8 Ko</span></button></li>
+          <li class="dir">app/</li>
+          <li><button><span>agent.py</span><span class="size">7,4 Ko</span></button></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Journal</h3>
+        <ul class="log" id="log">
+          <li><time>19:42</time>Dossier validé</li>
+          <li><time>19:41</time>Écrit README.md (5,2 Ko)</li>
+          <li><time>19:40</time>Validation refusée : 2 points à corriger</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</div>
+</body>
+</html>
