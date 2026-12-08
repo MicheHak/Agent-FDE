@@ -13,7 +13,7 @@
 | 6 | Moteur Construction | [x] | 2026-12-08 | `etape-06` |
 | 7 | API REST et SSE | [x] | 2026-12-08 | `etape-07` |
 | 8 | Front web | [x] | 2026-12-08 | `etape-08` |
-| 9 | Docker, CI, sauvegarde | [ ] | | |
+| 9 | Docker, CI, sauvegarde | [x] | 2026-12-08 | `etape-09` |
 | 10 | Essai réel (clé API) | [ ] | | |
 | 11 | Évaluations d'entretien | [ ] | | |
 | 12 | Évaluations de dossier | [ ] | | |
@@ -79,13 +79,11 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 
 ## Blocages
 
-- Étape 9 (non cochée) : `docker compose up -d --build` échoue avec `permission denied ... /var/run/docker.sock` (l'utilisateur `agent` n'est pas dans le groupe `docker`). Aucune commande « Vérifier » qui demande le démon n'a été exécutée : build de l'image, healthcheck, en-têtes, UID, lecture seule, sauvegarde, streaming à travers Caddy. Faits : fichiers produits, `tests/test_deploy.py` et `docker compose config -q` au vert. Reprise : donner l'accès au démon, puis rejouer tout le bloc « Vérifier ».
+- Étape 9 : débloquée le 2026-12-08 (accès à `docker.sock` donné, image `alpine` autorisée). Bloc « Vérifier » joué : `app` healthy ; `/api/health` → `{"status":"ok","version":"1.0.0"}` ; `/api/sessions` 401 sans jeton, `[]` avec ; CSP et `X-Frame-Options: DENY` servis par Caddy ; UID 1000 ; `touch /srv/x` refusé (lecture seule) ; archive de sauvegarde produite, contenant `sessions/` (vide à ce moment ; restauration non jouée) ; en mode démo, lignes `data:` reçues une à une à travers Caddy (environ 30 ms d'écart, avec et sans compression). `.env`, `.env.test`, archives et volumes d'essai supprimés.
 
 - Étapes 10 à 12 : en attente de clé (`ANTHROPIC_API_KEY` absente). Aucune vérification réelle exécutée ; elles restent non cochées dans le tableau ci-dessus.
 - Étape 11 : en attente de clé. Aucune évaluation d'entretien exécutée ; la partie réalisable sans clé est reportée à l'étape 13.
 - Étape 12 : en attente de clé. Aucune évaluation de dossier exécutée ; la partie réalisable sans clé (`evals/run_dossier_evals.py`) est reportée à l'étape 13.
-- Étape 9, retouche d'examen 1/3 (2026-12-08) : fondée mais inapplicable, `docker version` répond encore `permission denied`. Étape laissée non cochée. Seuls `tests/test_deploy.py` (7/7) et `docker compose config -q` ont été rejoués. Les fichiers de l'étape sont dans le commit `25ef887` (le rapport a examiné `a9a685c`, de l'étape 12). La sauvegarde demande aussi l'image `alpine`, absente des images autorisées.
-- Étape 9, retouche d’examen 1 du second rapport (2026-12-08) : même blocage (`docker version` : `permission denied`). Rien à corriger depuis le dépôt ; étape laissée non cochée jusqu’à l’action humaine (accès Docker, image `alpine`).
 - Étape 13 (non cochée, 2026-12-08) : `docker compose build`, dernière commande « Vérifier », échoue avec `permission denied` sur `docker.sock`.
 
 ## Réglages des prompts

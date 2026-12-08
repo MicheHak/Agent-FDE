@@ -30,10 +30,10 @@
 - [ ] Déploiement sur le VPS (domaine, Caddy), puis tag `v1.0.0`.
 - [ ] `git push` de la branche `campagne/fde-build` et ouverture de la PR (le harness refuse les publications).
 
-- [ ] **E9 bloquée : démon Docker inaccessible à `agent`** — `DOCKER_MODE=agent`, mais `/var/run/docker.sock` répond `permission denied` (`agent` hors du groupe `docker`). Donner l'accès (ex. `sudo usermod -aG docker agent`, puis nouvelle session), ou jouer à la main le bloc « Vérifier » de l'étape 9, puis cocher E9. Critère 5 de SPEC.md non vérifié.
-- [ ] **`alpine` absente de `DOCKER_IMAGES`** (harness/project.sh) — `scripts/backup.sh` (spec 11) lance `docker run --rm ... alpine` ; l'ajouter à la liste pour que l'agent puisse exécuter la vérification de sauvegarde.
+- [x] **E9 bloquée : démon Docker inaccessible à `agent`** — `DOCKER_MODE=agent`, mais `/var/run/docker.sock` répond `permission denied` (`agent` hors du groupe `docker`). Donner l'accès (ex. `sudo usermod -aG docker agent`, puis nouvelle session), ou jouer à la main le bloc « Vérifier » de l'étape 9, puis cocher E9. Critère 5 de SPEC.md non vérifié.
+- [x] **`alpine` absente de `DOCKER_IMAGES`** (harness/project.sh) — `scripts/backup.sh` (spec 11) lance `docker run --rm ... alpine` ; l'ajouter à la liste pour que l'agent puisse exécuter la vérification de sauvegarde.
 
-- [ ] **Plus aucune case faisable sans Docker** — E9, E13g et E13 attendent toutes l'accès à `docker.sock` : arrêter la boucle jusqu'à l'action humaine ci-dessus.
+- [x] **Plus aucune case faisable sans Docker** — E9, E13g et E13 attendent toutes l'accès à `docker.sock` : arrêter la boucle jusqu'à l'action humaine ci-dessus.
 
 ## Défauts découverts hors tâche
 
@@ -51,7 +51,7 @@
 - [x] **Garde-fou de comptage de tests : défaut silencieux (issue #38) et fragile** (COLLECT_CMD/COLLECT_PATTERN générés par init.sh) — attendu : un compte de 0 alors que la suite contient des tests est détecté. Observé : un simple avertissement au démarrage (« 0 tests detected — guardrail inactive »), répété à chaque session, sans alerte quand les tours suivants commitent des tests (journal : 66/66) ; une option pytest du projet (`addopts = -q`) suffit à le neutraliser sans erreur. Proposer : COLLECT_CMD indépendant de `addopts` (`-o addopts=`), et alerte/échec du préflight si le compte reste 0 après un tour qui a ajouté des fichiers de test.
 - [x] **`--status` absent de loop.sh** (issue #39) (loop.sh:3035) — seul `parallel.sh` a `--status`/`--clean`. Une consigne ou un opérateur qui écrit `./harness/loop.sh --status` obtient « unknown option » après avoir pourtant démarré une session (le message d'erreur est de plus mêlé au flux d'une session en cours). Proposer un `--status` lecture seule pour loop.sh (état, tour, coût, code), ou le préciser dans MANUAL.md.
 
-- [ ] **Inconclusive review of E9** (turn 9, review cap): 3 review(s), fixes 1→1→1.
+- [x] **Inconclusive review of E9** (turn 9, review cap): 3 review(s), fixes 1→1→1.
       Last report, to be settled by hand — fix it, or decide that these
       are not real fixes:
       **Verdict : l'étape 9 n'est toujours pas faite.** Ce tour n'a ajouté que deux notes de journal, dans `PROGRESS.md` et `harness/PROGRESS.md`. Aucune commande du bloc « Vérifier » n'a tourné.
