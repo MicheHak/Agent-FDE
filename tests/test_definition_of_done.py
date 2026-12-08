@@ -42,3 +42,10 @@ def test_log_events_of_spec_09_are_emitted():
     app = (ROOT / "backend" / "app").glob("*.py")
     source = "".join(path.read_text(encoding="utf-8") for path in app)
     assert [name for name in events if f'"{name}"' not in source] == []
+
+
+def test_no_gap_blames_docker_once_step_9_is_done():
+    progress = (ROOT / "PROGRESS.md").read_text(encoding="utf-8")
+    assert re.search(r"^\| 9 \|.*\| \[x\] \|", progress, re.M)
+    stale = re.compile(r"\(Docker\)|accès à Docker|jamais démarré|Caddy observée|faux `docker`")
+    assert [text for mark, text in checklist() if mark == " " and stale.search(text)] == []

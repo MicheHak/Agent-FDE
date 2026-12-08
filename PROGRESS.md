@@ -74,7 +74,7 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - Logs `discovery.level` et `discovery.build_started` : le champ `level` de la spec 09 est nommé `project_level`, `level` étant déjà la sévérité de chaque ligne JSON.
 - Restauration après erreur : copie complète de `messages` au lieu de `del messages[n_msg:]`, qui laisserait le texte ajouté au dernier message après une réouverture.
 - `add_user_message` fusionne aussi avec un dernier message `user` au contenu texte (tour interrompu), pour ne jamais avoir deux `user` consécutifs.
-- Étape 13, point 2 : essais d'exploitation faits sans Docker (`tests/test_exploitation.py` : vrai serveur Uvicorn en mode démo, arrêt par SIGTERM ; sauvegarde et restauration avec un faux `docker` sur un dossier temporaire, `chown` neutralisé). Restent à jouer avec Docker : volume réel, image `alpine`, `chown`, `docker compose restart`.
+- Étape 13, point 2 : `tests/test_exploitation.py` reste sans Docker (faux `docker`) ; les mêmes essais ont été rejoués à la main sur la pile Compose le 2026-12-08 (voir « Définition de fini »).
 - Étape 13, point 3 : la section « Coûts constatés » du README ne contient aucune mesure (étapes 10 à 12 en attente de clé). À remplir après l’étape 12.
 
 ## Blocages
@@ -84,7 +84,7 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - Étapes 10 à 12 : en attente de clé (`ANTHROPIC_API_KEY` absente). Aucune vérification réelle exécutée ; elles restent non cochées dans le tableau ci-dessus.
 - Étape 11 : en attente de clé. Aucune évaluation d'entretien exécutée ; la partie réalisable sans clé est reportée à l'étape 13.
 - Étape 12 : en attente de clé. Aucune évaluation de dossier exécutée ; la partie réalisable sans clé (`evals/run_dossier_evals.py`) est reportée à l'étape 13.
-- Étape 13 (non cochée, 2026-12-08) : `docker compose build`, dernière commande « Vérifier », échoue avec `permission denied` sur `docker.sock`.
+- Étape 13 : accès à `docker.sock` rétabli le 2026-12-08 ; `docker compose build` réussit.
 
 ## Réglages des prompts
 
@@ -92,13 +92,13 @@ Aucun.
 
 ## Définition de fini
 
-Checklist de `specs/13-definition-of-done.md`, déroulée le 2026-12-08. Exécutions du jour : `ruff check .` et `ruff format --check .` propres ; `pytest -m "not e2e" --cov --cov-fail-under=80` vert (couverture 99 %) ; `pytest -m e2e` vert. Docker et la clé API manquent : les lignes qui en dépendent restent décochées.
+Checklist de `specs/13-definition-of-done.md`, déroulée le 2026-12-08. Exécutions du jour : `ruff check .` et `ruff format --check .` propres ; `pytest -m "not e2e" --cov --cov-fail-under=80` vert (couverture 99 %) ; `pytest -m e2e` vert ; `docker compose build` réussi ; pile Compose démarrée en mode démo (`DOMAIN=:80`) puis supprimée avec ses volumes. La clé API manque : les lignes qui en dépendent restent décochées.
 
 ### Fonctionnel
 - [ ] US-01 à US-12 de `03-specs-fonctionnelles.md` : chaque critère d'acceptation couvert par un test ou une vérification notée — Écart : US-03 CA2 et CA4, US-06 CA2 et US-09 CA2 dépendent du modèle réel (évals non jouées) ; aucun test pour US-03 CA5 côté saisie (texte remis), US-08 CA2 (diagramme invalide) et US-12 CA2 (mention de conservation). La revue critère par critère des autres reste à faire.
 - [x] Scénarios E1 à E10 (`15-tests-et-faux-client.md`) réussis — Preuve : `tests/e2e/test_ui.py` (`test_e1_new_project` à `test_e10_modification`).
 - [ ] Les trois niveaux produisent un dossier accepté par le validateur avec la vraie API (étape 12) — Écart : en attente de clé.
-- [ ] Un dossier généré de chaque niveau se construit et démarre avec `docker compose` (X3) — Écart : en attente de clé et d'accès à Docker.
+- [ ] Un dossier généré de chaque niveau se construit et démarre avec `docker compose` (X3) — Écart : en attente de clé (aucun dossier généré par le vrai modèle).
 - [x] Modification après livraison et reprise de l'entretien testées — Preuve : `tests/test_build.py::test_modification`, `tests/test_api.py::test_reopen_keeps_files`, `tests/test_discovery.py::test_reopen_then_message`.
 
 ### Agent
@@ -118,21 +118,21 @@ Checklist de `specs/13-definition-of-done.md`, déroulée le 2026-12-08. Exécut
 ### Sécurité
 - [x] `docs/securite.md` : menaces M1 à M11 avec preuve — Preuve : `tests/test_securite.py::test_every_threat_has_a_proof`, `tests/test_securite.py::test_cited_proofs_exist`.
 - [x] Mode démo impossible avec un mot de passe défini (test) — Preuve : `tests/test_api.py::test_config_fields_and_demo_mode`.
-- [ ] Aucun secret dans le dépôt, l'image ni les logs — Écart : image non construite (Docker). Dépôt : le `grep` « sk-ant- » de l'étape 13 ne renvoie que l'expression de détection de `backend/app/blueprints.py`, qui n'est pas un secret.
-- [ ] En-têtes de sécurité présents ; `script-src 'self'` — Écart : configuration comparée à la référence (`tests/test_deploy.py::test_caddyfile_matches_reference`) et CSP appliquée en e2e, mais aucune réponse réelle de Caddy observée.
-- [ ] Conteneur : UID 1000, lecture seule, `cap_drop: ALL`, port 8000 non publié — Écart : fichiers conformes (`tests/test_deploy.py::test_compose_matches_reference`), conteneur jamais démarré.
+- [x] Aucun secret dans le dépôt, l'image ni les logs — Preuve : le `grep` « sk-ant- » de l'étape 13, sur le dépôt comme dans le conteneur (`/srv`, `/data`, `/home`), ne trouve que l'expression de détection de `backend/app/blueprints.py` ; aucun fichier `.env` dans le conteneur, aucune clé ni mot de passe dans `Config.Env` et `docker history` ; logs `app` et `caddy` après une construction démo sans clé, en-tête d'accès ni texte des messages.
+- [x] En-têtes de sécurité présents ; `script-src 'self'` — Preuve : réponse de `/api/health` à travers Caddy (CSP avec `script-src 'self'`, HSTS, `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, pas de `Server`) ; `tests/test_deploy.py::test_caddyfile_matches_reference`.
+- [x] Conteneur : UID 1000, lecture seule, `cap_drop: ALL`, port 8000 non publié — Preuve : `id -u` → 1000 ; `touch /srv/x` refusé ; `docker inspect` : `ReadonlyRootfs=true`, `CapDrop=[ALL]`, `no-new-privileges`, `8000/tcp` sans port hôte.
 
 ### Exploitation
 - [x] Logs JSON avec les événements de `09-observabilite-journalisation.md` — Preuve : `tests/test_config.py::test_log_line_is_json`, `tests/test_definition_of_done.py::test_log_events_of_spec_09_are_emitted`.
-- [ ] Sauvegarde et restauration testées ; purge testée — Écart : purge testée ; sauvegarde et restauration seulement avec un faux `docker` (`tests/test_exploitation.py::test_backup_then_restore_brings_projects_back`), jamais sur un volume réel.
-- [x] Redémarrage pendant une construction → reprise fonctionnelle — Preuve : `tests/test_exploitation.py::test_restart_during_build_then_resume` (serveur Uvicorn réel, sans Docker).
+- [x] Sauvegarde et restauration testées ; purge testée — Preuve : sur le volume réel, `scripts/backup.sh`, suppression du projet, puis commande de restauration de la spec 11 : projet et ses 27 fichiers retrouvés, projet créé après la sauvegarde absent, écriture possible ensuite ; `RETENTION_DAYS=1` sur une session vieillie de 3 jours : `purge.done` avec `count` 1. `tests/test_exploitation.py::test_backup_then_restore_brings_projects_back`.
+- [x] Redémarrage pendant une construction → reprise fonctionnelle — Preuve : `docker compose restart app` en pleine construction démo → `error` « Construction interrompue… », reprise 202 puis `done` ; `tests/test_exploitation.py::test_restart_during_build_then_resume`.
 - [x] Tokens et coût estimé visibles dans l'interface — Preuve : `tests/e2e/test_ui.py::test_header_shows_tokens_and_cost`.
 - [x] CI GitHub Actions présente (lint, tests, build) — Preuve : `tests/test_deploy.py::test_ci_workflow` ; jamais exécutée sur GitHub.
 
 ### Documentation
 - [x] README complet (sections listées à l'étape 13) — Preuve : `tests/test_readme.py::test_sections_in_order` ; coûts non mesurés faute de clé.
 - [x] `PROGRESS.md` à jour : décisions, écarts, réglages des prompts, consommation de tokens — Preuve : sections de ce fichier.
-- [ ] `CHANGELOG.md` en 1.0.0 ; tag `v1.0.0` — Écart : `CHANGELOG.md` fait ; tag laissé à l'humain, après les vérifications Docker et API.
+- [ ] `CHANGELOG.md` en 1.0.0 ; tag `v1.0.0` — Écart : `CHANGELOG.md` fait ; tag laissé à l'humain, après les vérifications avec la vraie API.
 
 ## Consommation de tokens
 

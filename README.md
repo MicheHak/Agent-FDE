@@ -137,7 +137,7 @@ Le coût d'une construction est borné par `MAX_BUILD_TOKENS_TOTAL` et `MAX_BUIL
 - Pas d'import de documents : tout passe par la conversation.
 - L'estimation de coût est simplifiée : un seul jeu de tarifs, appliqué à tous les modèles.
 - La limite de 5 tentatives par minute ne porte que sur la connexion, pas sur les autres routes.
-- Non vérifié à ce jour : l'image Docker, le déploiement derrière Caddy, la sauvegarde sur un volume réel et le comportement avec l'API réelle (voir [PROGRESS.md](PROGRESS.md)).
+- Non vérifié à ce jour : le déploiement sur un VPS avec un nom de domaine (HTTPS) et le comportement avec l'API réelle (voir [PROGRESS.md](PROGRESS.md)).
 
 ## Développement
 
