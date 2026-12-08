@@ -59,6 +59,9 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - `playwright==1.65.3` ajouté à `requirements-dev.txt`. Les tests e2e appliquent la CSP de `specs/reference/Caddyfile` à la page.
 - Étape 9 : `.gitignore` ignore aussi `.env.*` (sauf `.env.example`) pour que le `.env.test` des vérifications ne soit pas commité.
 - CI : `pytest -m "not e2e"` explicite (aucune exclusion par défaut dans `pyproject.toml`) ; le job `docker` copie `.env.example` en `.env`, exigé par `env_file`.
+- Évals d'entretien (D1 à D9) : le « récapitulatif » est le dernier message du FDE avant l'accord de l'utilisateur ; le texte émis pendant le tour du `start_build` ne compte ni en D4 ni en D5. D3 se mesure à la fin de chaque tour.
+- D5 : les 10 intitulés sont lus dans `discovery-system.md` ; la première moitié d'un intitulé double (« → », « / ») suffit ; la ligne d'avancement en italique est ignorée pour « se termine par une question ».
+- D4 utilise la plage du niveau retenu. Une erreur d'appel ou un budget dépassé donne un rapport partiel et le verdict « ÉCHEC ».
 
 ## Écarts aux specs
 

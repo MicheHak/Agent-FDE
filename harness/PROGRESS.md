@@ -26,3 +26,4 @@
 - **[E9]** Retouches d'examen (2e rapport) : docker.sock toujours refusé, non cochée. test_deploy 7/7, compose config OK (.env temporaire). Action humaine requise (BUGS) ; sans elle, passer à E13.
 - **[E13a]** E9 toujours bloquée (docker.sock refusé) ; E13 découpée en a-g. docs/securite.md (M1-M11) + test_securite (preuves vérifiées) — tests : 217/217 verts, ruff propre. Texte anti-données personnelles absent du front : E13b.
 - **[E13b]** E9 toujours bloquée (docker.sock refusé). Rappel #privacy-hint sous la saisie tant que le projet n'a aucun message — e2e 14/14 (nouveau test rouge avant), 217/217, ruff propre.
+- **[E13c]** E9 toujours bloquée (docker.sock refusé). evals/run_interview_evals.py (D1-D9, simulateur, juge, rapport) testé au faux client, jamais lancé sur l'API — tests : 235/235 verts, ruff propre. Interprétations D3-D5 : PROGRESS racine.
