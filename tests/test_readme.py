@@ -68,7 +68,14 @@ def test_operations_are_documented():
 def test_data_costs_limits_and_development():
     assert "API Anthropic" in section("Données")
     assert "RETENTION_DAYS" in section("Données")
-    assert "Aucune mesure" in section("Coûts constatés")
+    costs = section("Coûts constatés")
+    # les chiffres du README sont ceux du rapport archivé de l'étape 12
+    report = (ROOT / "docs/evals/dossier-2026-12-08.md").read_text(encoding="utf-8")
+    for level, label in (("poc", "POC"), ("equipe", "Équipe")):
+        row = re.search(rf"^\| {level} \|.*\| (\d+) \| (\d+) \|$", report, re.M)
+        tokens, seconds = (f"{int(value):,}".replace(",", " ") for value in row.groups())
+        assert f"| {label} | {tokens} | {seconds} s" in costs, label
+    assert "| Production | non mesuré (construction coupée" in costs
     limits = section("Limites connues")
     for word in ("worker", "multi-utilisateur", "import de documents", "estimation de coût"):
         assert word in limits, word

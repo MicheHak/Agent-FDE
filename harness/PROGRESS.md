@@ -35,3 +35,4 @@
 - **[E10]** Retouches d'examen : smoke_real code 0 (6/6, 19 071 tok), prompt et tokens E11 (2/3 complètes) consignés dans PROGRESS racine. Suite : E11.
 - **[E11]** Évals d'entretien RÉUSSI (3e complète, D4 83 %), rapport dans docs/evals ; libellé du rapport partiel corrigé (test). 1,79 M tok ce tour, 3,73 M cumulés. Tests verts, ruff propre.
 - **[E12]** Évals de dossier : poc, equipe passent X1/X3/X5 ; production coupé (réseau). BLOCAGE plafond (9,21 M/10 M) : AUCUN autre appel réel. Juge KO = résultat gardé (test). Tests verts, ruff propre.
+- **[E12]** Retouches d'examen : README « Coûts constatés » rempli (poc, equipe ; production non mesuré), test comparé au rapport archivé, PROGRESS racine aligné. Tests verts, ruff propre.

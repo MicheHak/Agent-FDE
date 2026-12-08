@@ -78,7 +78,7 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - Restauration après erreur : copie complète de `messages` au lieu de `del messages[n_msg:]`, qui laisserait le texte ajouté au dernier message après une réouverture.
 - `add_user_message` fusionne aussi avec un dernier message `user` au contenu texte (tour interrompu), pour ne jamais avoir deux `user` consécutifs.
 - Étape 13, point 2 : `tests/test_exploitation.py` reste sans Docker (faux `docker`) ; les mêmes essais ont été rejoués à la main sur la pile Compose le 2026-12-08 (voir « Définition de fini »).
-- Étape 13, point 3 : la section « Coûts constatés » du README ne contient aucune mesure (étapes 10 à 12 en attente de clé). À remplir après l’étape 12.
+- Étape 13, point 3 : la section « Coûts constatés » du README donne les mesures de l'étape 12 pour `poc` et `equipe` ; `production` reste non mesuré (« Blocages », étape 12).
 - Étape 13, point 6 : tag `v1.0.0` non posé, laissé à l'humain après les étapes 10 à 12.
 
 ## Blocages
@@ -168,7 +168,7 @@ Checklist de `specs/13-definition-of-done.md`, déroulée le 2026-12-08. Exécut
 - [x] CI GitHub Actions présente (lint, tests, build) — Preuve : `tests/test_deploy.py::test_ci_workflow` ; jamais exécutée sur GitHub.
 
 ### Documentation
-- [x] README complet (sections listées à l'étape 13) — Preuve : `tests/test_readme.py::test_sections_in_order` ; coûts non mesurés faute de clé.
+- [x] README complet (sections listées à l'étape 13) — Preuve : `tests/test_readme.py::test_sections_in_order` ; coûts mesurés pour POC et Équipe, Production non mesuré (construction coupée).
 - [x] `PROGRESS.md` à jour : décisions, écarts, réglages des prompts, consommation de tokens — Preuve : sections de ce fichier.
 - [ ] `CHANGELOG.md` en 1.0.0 ; tag `v1.0.0` — Écart : `CHANGELOG.md` fait ; tag laissé à l'humain, après les vérifications avec la vraie API.
 
