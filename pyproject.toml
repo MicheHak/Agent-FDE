@@ -8,6 +8,7 @@ markers = ["e2e: tests navigateur"]
 [tool.ruff]
 line-length = 110
 target-version = "py312"
+src = ["backend"]
 # Outillage de la boucle et pack de specs : hors du produit.
 extend-exclude = ["harness", "specs"]
 

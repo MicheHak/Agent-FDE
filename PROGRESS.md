@@ -5,7 +5,7 @@
 | Étape | Titre | Fait | Date | Commit |
 |---|---|---|---|---|
 | 0 | Socle du dépôt | [x] | 2026-12-08 | `etape-00` |
-| 1 | Configuration, logs, stockage | [ ] | | |
+| 1 | Configuration, logs, stockage | [x] | 2026-12-08 | `etape-01` |
 | 2 | Chemins sûrs et outils de fichiers | [ ] | | |
 | 3 | Blueprints et validateur | [ ] | | |
 | 4 | Client LLM et faux client | [ ] | | |
@@ -30,6 +30,10 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - `pyproject.toml` : `ruff` exclut `harness/` et `specs/`, qui ne font pas partie du produit.
 - `Makefile` : ajoute `.venv/bin` au `PATH`.
 - À faire à l'étape 7 : remonter `--cov-fail-under` de 0 à 80 dans le `Makefile`.
+- `new_session()` ne persiste pas : l'appelant appelle `save()`. Une session illisible est ignorée (log `storage.unreadable`) ; `out_dir()` lève `ValueError` sur un identifiant invalide.
+- `config.py` : un entier invalide est mémorisé dans `invalid_vars`, journalisé en `WARNING` par `setup_logging()` (les logs ne sont pas encore configurés à l'import).
+- `pyproject.toml` : `src = ["backend"]` pour que `ruff` classe `app` en paquet local.
+- Les tests importent `referencing` (dépendance de `jsonschema`, non ajoutée aux listes) pour résoudre le `$ref` vers le schéma du brief.
 
 ## Écarts aux specs
 
