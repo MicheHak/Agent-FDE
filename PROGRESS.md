@@ -62,6 +62,8 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 - Évals d'entretien (D1 à D9) : le « récapitulatif » est le dernier message du FDE avant l'accord de l'utilisateur ; le texte émis pendant le tour du `start_build` ne compte ni en D4 ni en D5. D3 se mesure à la fin de chaque tour.
 - D5 : les 10 intitulés sont lus dans `discovery-system.md` ; la première moitié d'un intitulé double (« → », « / ») suffit ; la ligne d'avancement en italique est ignorée pour « se termine par une question ».
 - D4 utilise la plage du niveau retenu. Une erreur d'appel ou un budget dépassé donne un rapport partiel et le verdict « ÉCHEC ».
+- Évals de dossier : X3 échoue aussi sans aucun conteneur ou avec un conteneur arrêté en erreur ; X4 vise le premier service qui a une clé `build` ; X3 à X5 ne sont pas joués si X1 échoue. Un contrôle non exécuté ne vaut pas réussite (`--skip-docker` donne « ÉCHEC »).
+- Évals de dossier : le plafond compte tous les tokens (cache compris) et est vérifié avant chaque appel ; le niveau interrompu n'apparaît pas dans le rapport, son zip est conservé. « Durée » = durée de la construction seule. Jamais lancées sur l'API ni sur Docker.
 
 ## Écarts aux specs
 
