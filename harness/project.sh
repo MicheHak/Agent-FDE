@@ -175,7 +175,7 @@ CODE_PATHS_RE="${CODE_PATHS_RE:-^(backend|frontend|scripts|evals)/}"
 # ligne fautive. Un nombre PAIR d'apostrophes passe — d'où un piège qui ne se
 # déclenche qu'en réécrivant le texte. Ici, les apostrophes sont libres.
 if [ -z "${PROJECT_NOTES:-}" ]; then
-  PROJECT_NOTES="Etape du plan = tache E<N> de TODO.md : suis specs/AGENTS.md et la section de l'etape dans specs/12-plan-de-realisation.md (Lire / Produire / Faire / Tests / Verifier). specs/ est gele : ne jamais le modifier. Deux PROGRESS.md : harness/PROGRESS.md est le journal de la campagne (une ligne par tour) ; le PROGRESS.md de la racine est un livrable du produit, cree a l'etape 0, et suit le format de l'etape 0. En cas de conflit entre specs/AGENTS.md et harness/prompt.md, la procedure du harness l'emporte (un tour = une etape, commit message d'etape inclus). make n'est pas installe : lance les commandes des Makefile via leur contenu (.venv/bin/python -m pytest, .venv/bin/ruff). Python 3.12, Docker et Compose v2 sont disponibles. Etapes 10 a 12 : cle API reelle fournie (HARNESS_ANTHROPIC_API_KEY), plafond cumule 10 M tokens. Chaque script facture (scripts/smoke_real.py, evals/run_interview_evals.py, evals/run_dossier_evals.py) ecrit des qu il consomme, et a la fin, un fichier evals/reports/<nom>-<horodatage>.tokens contenant UN entier : les tokens (entree+sortie) factures par cette execution ; la boucle les somme pour son plafond. Respecte les plafonds par etape du plan. Jamais d appel reel hors de ces scripts, jamais la cle dans un fichier du depot."
+  PROJECT_NOTES="Etape du plan = tache E<N> de TODO.md : suis specs/AGENTS.md et la section de l'etape dans specs/12-plan-de-realisation.md (Lire / Produire / Faire / Tests / Verifier). specs/ est gele : ne jamais le modifier. Deux PROGRESS.md : harness/PROGRESS.md est le journal de la campagne (une ligne par tour) ; le PROGRESS.md de la racine est un livrable du produit, cree a l'etape 0, et suit le format de l'etape 0. En cas de conflit entre specs/AGENTS.md et harness/prompt.md, la procedure du harness l'emporte (un tour = une etape, commit message d'etape inclus). make n'est pas installe : lance les commandes des Makefile via leur contenu (.venv/bin/python -m pytest, .venv/bin/ruff). Python 3.12, Docker et Compose v2 sont disponibles. Etapes 10 a 12 : cle API reelle fournie (HARNESS_ANTHROPIC_API_KEY), plafond cumule 15 M tokens (9,2 M deja depenses ; E12b = niveau production seul, au plus 5 M tokens, --levels production --max-tokens-total 5000000). Chaque script facture (scripts/smoke_real.py, evals/run_interview_evals.py, evals/run_dossier_evals.py) ecrit des qu il consomme, et a la fin, un fichier evals/reports/<nom>-<horodatage>.tokens contenant UN entier : les tokens (entree+sortie) factures par cette execution ; la boucle les somme pour son plafond. Respecte les plafonds par etape du plan. Jamais d appel reel hors de ces scripts, jamais la cle dans un fichier du depot."
 fi
 
 # L'objectif GELÉ : réécrit par l'agent ⇒ arrêt immédiat (code 2). Ajouter ici
@@ -261,9 +261,9 @@ DOCKER_ALLOW_NON_VM="${DOCKER_ALLOW_NON_VM:-0}"
 # HARNESS_ANTHROPIC_API_KEY ; hors d'elles, ni l'agent ni la suite ne la voient),
 # les seules commandes qui peuvent facturer, et un plafond de tokens cumulé
 # (0 = aucun) que mesure project_paid_api_tokens.
-PAID_API_TASKS="${PAID_API_TASKS:-E10 E11 E12}"
+PAID_API_TASKS="${PAID_API_TASKS:-E10 E11 E12 E12b}"
 PAID_API_SCRIPTS="${PAID_API_SCRIPTS:-scripts/smoke_real.py evals/run_interview_evals.py evals/run_dossier_evals.py}"
-PAID_API_MAX_TOKENS="${PAID_API_MAX_TOKENS:-10000000}"
+PAID_API_MAX_TOKENS="${PAID_API_MAX_TOKENS:-15000000}"
 # Obligatoire avec un plafond : un entier sur stdout, les tokens déjà facturés,
 # lus dans les rapports des scripts. Sans mesure, la boucle refuse de démarrer.
 project_paid_api_tokens() {
