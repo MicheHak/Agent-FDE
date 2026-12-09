@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent FDE</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <div class="banners" id="banners"></div>
+  <header class="topbar">
+    <button class="btn only-mobile" id="btn-sidebar" aria-label="Projets">☰</button>
+    <div class="brand">FDE <small>Forward Deployed Engineer</small></div>
+    <div class="spacer"></div>
+    <div class="usage" id="usage" title="Tokens consommés par ce projet"></div>
+    <button class="btn only-mobile" id="btn-panel" aria-label="Dossier">▤</button>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar" id="sidebar" aria-label="Projets">
+      <button class="btn btn-primary btn-block" id="btn-new">+ Nouveau projet</button>
+      <ul class="session-list" id="session-list"></ul>
+      <p class="retention" id="retention" hidden></p>
+    </nav>
+
+    <main class="main">
+      <div class="chat" id="chat">
+        <div class="chat-inner" id="chat-inner"></div>
+      </div>
+      <div class="progress" id="build-progress" role="status" hidden>
+        <div class="progress-head">
+          <span class="spinner" id="progress-spinner" aria-hidden="true"></span>
+          <strong id="progress-title"></strong>
+          <span class="muted" id="progress-time"></span>
+        </div>
+        <div class="progress-bar" id="progress-bar-wrap"><div id="progress-bar"></div></div>
+        <p class="muted" id="progress-detail"></p>
+        <div class="alert" id="progress-alert" hidden></div>
+        <button class="btn btn-primary" id="btn-progress-resume" hidden>Reprendre la construction</button>
+      </div>
+      <div class="composer">
+        <div class="composer-inner">
+          <textarea id="input" rows="1" aria-label="Message" disabled></textarea>
+          <button class="btn btn-primary" id="btn-send" disabled>Envoyer</button>
+        </div>
+        <div class="hint" id="privacy-hint" hidden>Évitez de coller des données personnelles réelles : anonymisez vos exemples.</div>
+        <div class="hint">Entrée pour envoyer · Maj + Entrée pour un saut de ligne</div>
+      </div>
+    </main>
+
+    <aside class="panel" id="panel" aria-label="Dossier">
+      <div class="card" id="stepper-card" hidden>
+        <h3>Avancement</h3>
+        <ol class="stepper" id="stepper"></ol>
+      </div>
+      <div class="card" id="level-card" hidden>
+        <h3>Niveau</h3>
+        <span class="badge" id="level-badge"></span>
+        <p class="muted" id="level-reason"></p>
+      </div>
+      <div class="card" id="actions-card" hidden>
+        <h3>Actions</h3>
+        <div class="alert" id="error-alert" hidden></div>
+        <button class="btn btn-primary btn-block" id="btn-resume" hidden>Reprendre la construction</button>
+        <button class="btn btn-primary btn-block" id="btn-download" hidden>Télécharger le dossier (.zip)</button>
+        <button class="btn btn-block" id="btn-reopen" style="margin-top:8px" hidden>Reprendre l'entretien</button>
+      </div>
+      <div class="card" id="files-card" hidden>
+        <h3 id="files-title">Fichiers</h3>
+        <ul class="file-list" id="file-list"></ul>
+      </div>
+      <div class="card" id="log-card" hidden>
+        <h3>Journal</h3>
+        <ul class="log" id="log" aria-live="polite"></ul>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="login" id="login" hidden>
+  <form class="card login-card" id="login-form">
+    <div class="brand">FDE <small>Forward Deployed Engineer</small></div>
+    <label for="password">Mot de passe</label>
+    <input type="password" id="password" autocomplete="current-password" required>
+    <p class="login-error" id="login-error" role="alert"></p>
+    <button class="btn btn-primary" type="submit">Entrer</button>
+  </form>
+</div>
+
+<div class="modal" id="preview" role="dialog" aria-modal="true" aria-labelledby="preview-title" hidden>
+  <div class="modal-box">
+    <div class="modal-head">
+      <h2 id="preview-title"></h2>
+      <button class="btn" id="btn-copy">Copier</button>
+      <button class="btn" id="btn-close">Fermer</button>
+    </div>
+    <div class="modal-body msg"><div class="body" id="preview-body"></div></div>
+  </div>
+</div>
+
+<div class="modal" id="confirm" role="dialog" aria-modal="true" aria-labelledby="confirm-text" hidden>
+  <div class="modal-box small">
+    <div class="modal-body">
+      <p id="confirm-text"></p>
+      <div class="modal-actions">
+        <button class="btn" id="btn-confirm-cancel">Annuler</button>
+        <button class="btn btn-danger" id="btn-confirm-ok">Supprimer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="sr-only" id="announce" aria-live="polite"></div>
+
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/purify.min.js"></script>
+<script src="vendor/mermaid.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

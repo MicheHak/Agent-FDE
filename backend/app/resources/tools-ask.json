@@ -1,0 +1,32 @@
+[
+  {
+    "name": "ask_user",
+    "description": "Pose 1 ou 2 questions structurées à l'utilisateur (choix unique, choix multiple, échelle ou oui/non). Ton tour s'arrête après cet appel : attends la réponse. Utilise-le pour les questions fermées ; garde le texte libre pour les questions ouvertes.",
+    "input_schema": {
+      "type": "object",
+      "required": ["questions"],
+      "properties": {
+        "questions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "required": ["id", "text", "type"],
+            "properties": {
+              "id": {"type": "string"},
+              "text": {"type": "string"},
+              "type": {"type": "string", "enum": ["single", "multi", "scale", "yesno"]},
+              "options": {"type": "array", "items": {"type": "string"}, "description": "Obligatoire pour single et multi (2 à 8)"},
+              "min": {"type": "integer"},
+              "max": {"type": "integer"},
+              "step": {"type": "integer"},
+              "unit": {"type": "string"},
+              "allow_other": {"type": "boolean", "description": "Autorise une réponse libre (vrai par défaut)"}
+            }
+          }
+        }
+      }
+    }
+  }
+]

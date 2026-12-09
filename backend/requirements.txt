@@ -1,0 +1,6 @@
+# Dépendances d'exécution (directes), épinglées.
+fastapi==0.165.2
+uvicorn[standard]==0.56.0
+anthropic==2.18.0
+pyyaml==6.0.4
+jsonschema==4.26.0

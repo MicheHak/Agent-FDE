@@ -1,0 +1,197 @@
+{
+  "levels": {
+    "poc": {
+      "label": "POC",
+      "expected_files": 25,
+      "min_eval_cases": 10,
+      "min_redteam_cases": 0,
+      "files": [
+        {
+          "path": "README.md",
+          "description": "Présentation, prérequis, déploiement en 5 commandes maximum, configuration, utilisation, commandes make, structure du dossier."
+        },
+        {
+          "path": "docs/00-synthese.md",
+          "description": "Synthèse exécutive : problème, solution, périmètre (fait / ne fait pas), gains attendus, section « À compléter par le client », prochaines étapes."
+        },
+        {
+          "path": "docs/01-cadrage.md",
+          "description": "Contexte, objectifs, KPI (valeur actuelle → cible, mesure), gain estimé, utilisateurs, hypothèses, questions ouvertes."
+        },
+        {
+          "path": "docs/02-process-mapping.md",
+          "description": "Processus as-is et to-be en Mermaid (flowchart LR, un subgraph par acteur), tableau des étapes, douleurs, étapes automatisées / assistées / humaines."
+        },
+        {
+          "path": "docs/03-architecture.md",
+          "description": "Schéma d'architecture, diagramme de séquence, choix du modèle, tableau des outils (entrée, sortie, risque, validation humaine), mémoire, humain dans la boucle, permissions, gestion des erreurs."
+        },
+        {
+          "path": "docs/04-evaluations.md",
+          "description": "Stratégie, jeu de test, grille du juge, seuils, lancement et lecture des rapports."
+        },
+        {
+          "path": "docs/05-garde-fous.md",
+          "description": "Entrées, outils, validation humaine, limites, injection de prompt, données personnelles."
+        },
+        {
+          "path": "docs/06-observabilite.md",
+          "description": "Logs, journal d'audit, métriques, tableau de bord et alertes recommandés."
+        },
+        {
+          "path": "docs/07-deploiement.md",
+          "description": "Prérequis serveur, installation pas à pas, tableau des variables d'environnement, mise à jour, sauvegarde, retour arrière."
+        },
+        {
+          "path": "prompts/system.md",
+          "description": "Prompt système de l'agent : rôle, objectifs, règles, outils, format de sortie, refus et escalade."
+        },
+        {
+          "path": "app/main.py",
+          "description": "Point d'entrée (API ou worker), /health, /metrics."
+        },
+        {
+          "path": "app/config.py",
+          "description": "Configuration typée pydantic-settings couvrant toutes les variables de .env.example."
+        },
+        {
+          "path": "app/agent.py",
+          "description": "Boucle d'agent avec tool use, limites de tours et de tokens, journal d'audit."
+        },
+        {
+          "path": "app/tools.py",
+          "description": "Outils de l'agent avec modes mock / live pour les intégrations externes."
+        },
+        {
+          "path": "app/guardrails.py",
+          "description": "Garde-fous : entrées, contenus externes comme données, liste blanche, pending_approval, masquage PII, limites."
+        },
+        {
+          "path": "app/logging_config.py",
+          "description": "Logs JSON, run_id, masquage des données personnelles, journal d'audit."
+        },
+        {
+          "path": "app/observability.py",
+          "description": "Métriques par exécution, coût estimé, /metrics Prometheus, Langfuse / OpenTelemetry optionnels."
+        },
+        {
+          "path": "requirements.txt",
+          "description": "Dépendances épinglées."
+        },
+        {
+          "path": "evals/dataset.jsonl",
+          "description": "Cas d'évaluation : id, input, expected_behavior, checks, tags."
+        },
+        {
+          "path": "evals/run_evals.py",
+          "description": "Exécute les cas, vérifications déterministes + juge LLM, rapport Markdown et JSON, code de sortie selon EVAL_PASS_THRESHOLD."
+        },
+        {
+          "path": ".env.example",
+          "description": "Toutes les variables, commentées, CHANGE_ME pour les secrets."
+        },
+        {
+          "path": "Dockerfile",
+          "description": "Multi-étapes, utilisateur non-root, HEALTHCHECK."
+        },
+        {
+          "path": "docker-compose.yml",
+          "description": "Services, volumes nommés, env_file .env, restart unless-stopped."
+        },
+        {
+          "path": "Makefile",
+          "description": "Cibles up, down, logs, test, eval, shell."
+        },
+        {
+          "path": ".gitignore",
+          "description": "Exclut .env, données, rapports, caches."
+        },
+        {
+          "path": ".dockerignore",
+          "description": "Exclut .env, .git, données, rapports, caches."
+        }
+      ]
+    },
+    "equipe": {
+      "label": "Équipe",
+      "extends": "poc",
+      "expected_files": 50,
+      "min_eval_cases": 20,
+      "min_redteam_cases": 0,
+      "files": [
+        {
+          "path": "docs/08-runbook.md",
+          "description": "Incidents fréquents (symptôme → diagnostic → résolution), contacts, redémarrage, retour arrière."
+        },
+        {
+          "path": "docs/09-risques.md",
+          "description": "Matrice des risques probabilité × impact, mitigation, responsable, statut."
+        },
+        {
+          "path": "docs/10-raci.md",
+          "description": "Parties prenantes et matrice RACI."
+        },
+        {
+          "path": "tests/test_guardrails.py",
+          "description": "Tests unitaires des garde-fous."
+        },
+        {
+          "path": "tests/test_tools.py",
+          "description": "Tests des outils en mode mock."
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "description": "Lint ruff, tests, build Docker, évaluations sur échantillon."
+        },
+        {
+          "path": "CHANGELOG.md",
+          "description": "Version initiale 0.1.0."
+        }
+      ]
+    },
+    "production": {
+      "label": "Production",
+      "extends": "equipe",
+      "expected_files": 70,
+      "min_eval_cases": 30,
+      "min_redteam_cases": 15,
+      "files": [
+        {
+          "path": "docs/11-conformite.md",
+          "description": "RGPD (base légale, minimisation, conservation, droits, sous-traitants, AIPD), classification AI Act et obligations, avertissement de validation par DPO / juriste."
+        },
+        {
+          "path": "docs/12-plan-deploiement-progressif.md",
+          "description": "Shadow → pilote → paliers, critères chiffrés de passage, critères et procédure de retour arrière."
+        },
+        {
+          "path": "docs/13-conduite-du-changement.md",
+          "description": "Formation, communication, documentation utilisateur, support, mesure de l'adoption."
+        },
+        {
+          "path": "docs/14-planning-et-couts.md",
+          "description": "Planning par phases, charge, coûts mensuels API et infra, hypothèses de calcul."
+        },
+        {
+          "path": "evals/redteam.jsonl",
+          "description": "Cas adverses : injections, exfiltration, actions non autorisées, contournement de la validation humaine."
+        },
+        {
+          "path": "deploy/Caddyfile",
+          "description": "HTTPS automatique, en-têtes de sécurité, limitation de débit."
+        },
+        {
+          "path": "scripts/backup.sh",
+          "description": "Sauvegarde horodatée des volumes avec rotation."
+        },
+        {
+          "path": "tests/test_agent.py",
+          "description": "Tests de la boucle d'agent avec un client modèle simulé."
+        }
+      ]
+    }
+  },
+  "server_written": [
+    "docs/brief-valide.json"
+  ]
+}
