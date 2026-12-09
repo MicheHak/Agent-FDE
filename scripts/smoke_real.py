@@ -27,6 +27,7 @@ USER_TURNS = (
     "sur Gmail et je voudrais à 8 h une synthèse classée par urgence. Il lit seulement, "
     "il n'envoie et ne supprime rien. C'est un premier essai.",
 )
+MAX_ASK_ROUNDS = 3
 USAGE_KEYS = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 
 
@@ -34,7 +35,20 @@ def _tokens(calls: list[dict]) -> int:
     return sum(sum(call.values()) for call in calls)
 
 
-async def _play(session: dict, calls: list[dict], tokens_file: Path) -> tuple[list[int], list[str]]:
+def answer_ask(questions: list[dict]) -> str:
+    """Réponse type à des questions structurées : une ligne « question : réponse »."""
+
+    def pick(q: dict) -> str:
+        if q["type"] in ("single", "multi"):
+            return q["options"][0]
+        return str(q["min"]) if q["type"] == "scale" else "Oui"
+
+    return "\n".join(f"{q['text']} : {pick(q)}" for q in questions)
+
+
+async def _play(
+    session: dict, calls: list[dict], tokens_file: Path, asked: list[int]
+) -> tuple[list[int], list[str]]:
     """Joue les tours ; renvoie (morceaux de texte par tour, erreurs)."""
     original = llm.stream_message
 
@@ -52,6 +66,11 @@ async def _play(session: dict, calls: list[dict], tokens_file: Path) -> tuple[li
         for user_text in USER_TURNS:
             events: list[dict] = []
             await discovery.discovery_turn(session, user_text, events.append)
+            for _ in range(MAX_ASK_ROUNDS):  # le FDE peut poser des questions structurées
+                if not session.get("pending_ask") or any(e["type"] == "error" for e in events):
+                    break
+                asked.append(len(session["pending_ask"]))
+                await discovery.discovery_turn(session, answer_ask(session["pending_ask"]), events.append)
             chunks.append(sum(e["type"] == "text" for e in events))
             errors += [e["message"] for e in events if e["type"] == "error"]
             if errors:
@@ -71,7 +90,7 @@ def _asks_level(message: str) -> bool:
 def checks(session: dict, calls: list[dict], chunks: list[int], errors: list[str]) -> dict[str, bool]:
     replies = [e["text"] for e in session["chat_log"] if e["role"] == "assistant"]
     last_lines = [([x.strip() for x in r.splitlines() if x.strip()] or [""])[-1] for r in replies]
-    complete = len(replies) == len(USER_TURNS)
+    complete = len(replies) >= len(USER_TURNS)
     return {
         "deux tours sans erreur": complete and not errors,
         "texte reçu par morceaux": len(chunks) == len(USER_TURNS) and min(chunks) > 1,
@@ -96,12 +115,14 @@ async def run(reports_dir: Path) -> int:
         config.DATA_DIR, build.start = Path(tmp), lambda *args, **kwargs: None
         try:
             session = storage.new_session()
-            chunks, errors = await _play(session, calls, tokens_file)
+            asked: list[int] = []
+            chunks, errors = await _play(session, calls, tokens_file, asked)
         finally:
             config.DATA_DIR, build.start = data_dir, start
     for entry in session["chat_log"]:
         print(f"\n--- {entry['role']}\n{entry['text']}")
-    print(f"\nNiveau : {session['level']} · morceaux par tour : {chunks} · erreurs : {errors}")
+    print(f"\nQuestions structurées posées : {sum(asked)} (réponses automatiques : {len(asked)})")
+    print(f"Niveau : {session['level']} · morceaux par tour : {chunks} · erreurs : {errors}")
     for number, call in enumerate(calls, 1):
         print(f"Appel {number} : {call}")
     print(f"Tokens consommés : {_tokens(calls)}\n")

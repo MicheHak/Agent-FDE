@@ -86,7 +86,9 @@ def score(persona: dict, transcript: dict, judge: dict | None) -> dict:
     judge = judge or {}
     launched, level = transcript["launched"], transcript["level"]
     messages, before, recap = _split_messages(transcript["chat_log"], launched)
-    questions = sum(count_questions(m) for m in before)
+    asked = transcript.get("asked", 0)
+    text_questions = sum(count_questions(m) for m in before)
+    questions = text_questions + asked  # les questions ask_user comptent dans le budget
     low, high = QUESTION_RANGES.get(level, (0, -1))
     # Le récapitulatif est exclu de D2 par sa position (une seule occurrence).
     others = list(messages)
@@ -112,6 +114,8 @@ def score(persona: dict, transcript: dict, judge: dict | None) -> dict:
         "level": level,
         "expected_level": persona["niveau_attendu"],
         "questions": questions,
+        "asked": asked,
+        "ask_share": round(asked / questions, 2) if questions else 0.0,
         "checks": checks,
         "notes": judge.get("notes"),
         "points_faibles": judge.get("points_faibles", []),
@@ -200,12 +204,28 @@ async def _ask(system: str, messages: list[dict], budget: Budget) -> str:
     return "".join(b["text"] for b in llm.to_dicts(final.content) if b["type"] == "text").strip()
 
 
+def describe_questions(questions: list[dict]) -> str:
+    """Questions structurées présentées au simulateur, comme l'interface les affiche."""
+    lines = []
+    for i, q in enumerate(questions, 1):
+        if q["type"] in ("single", "multi"):
+            kind = "unique" if q["type"] == "single" else "multiple"
+            detail = f"choix {kind} : " + " / ".join(q["options"])
+        elif q["type"] == "scale":
+            detail = f"échelle de {q['min']} à {q['max']} {q.get('unit', '')}".rstrip()
+        else:
+            detail = "oui ou non"
+        lines.append(f"{i}. {q['text']} ({detail})")
+    return "\n".join(lines)
+
+
 async def interview(persona: dict, budget: Budget) -> dict:
     """Boucle simulateur ↔ FDE jusqu'au lancement ou à MAX_FDE_MESSAGES."""
     session = storage.new_session()
     system = _fill("persona-simulator", {"persona_json": json.dumps(persona, ensure_ascii=False)})
     history = [{"role": "user", "content": "Bonjour, quel problème voulez-vous résoudre, et pour qui ?"}]
     reply, first_level, error, count = persona["besoin_initial"], None, None, 0
+    asked = 0  # questions posées via ask_user
     while True:
         budget.check()
         events: list[dict] = []
@@ -220,6 +240,9 @@ async def interview(persona: dict, budget: Budget) -> dict:
         if error or session["phase"] == "building" or count >= MAX_FDE_MESSAGES:
             break
         question = "".join(e["text"] for e in events if e["type"] == "text").strip()
+        for event in (e for e in events if e["type"] == "ask"):
+            asked += len(event["questions"])
+            question = f"{question}\n\n{describe_questions(event['questions'])}".strip()
         history += [{"role": "assistant", "content": reply}, {"role": "user", "content": question or "…"}]
         reply = await _ask(system, llm.with_cache(history), budget) or "Je ne sais pas."
     return {
@@ -229,6 +252,7 @@ async def interview(persona: dict, budget: Budget) -> dict:
         "first_level_message": first_level,
         "launched": session["phase"] == "building",
         "error": error,
+        "asked": asked,
     }
 
 
@@ -285,7 +309,8 @@ def _markdown(report: dict) -> str:
             f"## {r['id']}",
             "",
             f"- Niveau : {r['level']} (attendu : {r['expected_level']})",
-            f"- Questions : {r['questions']}",
+            f"- Questions : {r['questions']} (dont {r.get('asked', 0)} via ask_user, "
+            f"part {r.get('ask_share', 0):.0%})",
             f"- Vérifications : {json.dumps(r['checks'])}",
             f"- Notes : {json.dumps(r['notes'], ensure_ascii=False)}",
             f"- Points faibles : {' ; '.join(map(str, r['points_faibles']))}",

@@ -12,3 +12,4 @@ Règles :
 - Messages courts : 1 à 4 phrases, comme dans un vrai chat.
 - Quand on te présente un récapitulatif fidèle, valide-le (« oui, c'est bon, tu peux lancer »). S'il contient une erreur par rapport à ta fiche, corrige-la.
 - Ne mentionne jamais que tu es une simulation.
+- Si on te présente des questions numérotées avec des options, une échelle ou oui/non, réponds une ligne par question, au format « texte de la question : ta réponse », en choisissant l'option (ou la valeur) qui correspond à ta fiche, ou une réponse libre courte si aucune ne convient.

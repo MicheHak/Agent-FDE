@@ -123,6 +123,17 @@ La marge est faible sur D4 et sur les notes `fidelite_brief` et `experience` (4,
 
 Les rapports (`evals/reports/`) ne sont pas versionnés ; seul le rapport de confirmation est copié dans `docs/evals/`.
 
+### 2026-12-09 — `discovery-system.md` (évolution 03, questions structurées)
+
+**Modification** : règle « Questions structurées » : `ask_user` dès qu'une question a des réponses prévisibles (niveau, fréquence, volume, outils, autonomie, canal, oui/non), texte libre pour la première question, les questions ouvertes et le récapitulatif ; chaque question compte dans le budget et dans la règle des deux questions ; la phrase écrite avant l'appel se termine par la ligne d'avancement et rien ne suit l'appel. Budget et règle des deux questions inchangés. Le simulateur de persona répond une ligne « question : réponse » ; `smoke_real.py` répond automatiquement ; D4 compte les questions `ask_user` ; le rapport indique leur part.
+
+**Mesures** :
+- `smoke_real.py` : 1er essai 5/6 (ligne d'avancement absente avant `ask_user`), puis 6/6 après le premier ajout (38 650 tokens).
+- Évals d'entretien, exécution complète (`20261209-101810`, 793 436 tokens) : coupée après 4 personas sur 6 par mon délai d'attente, verdict ÉCHEC : seule D9 échoue (74 %, seuil 95 %). Part des questions via `ask_user` : P1 3/10, P2 10/18, P3 6/18, P4 4/10.
+- Reprise ciblée unique (P2, P3, P5 ; `20261209-102827`, 620 601 tokens après ajout « rien après l'appel ») : ÉCHEC. D9 78 %, D1 67 % (P2 classé `production` au lieu de `equipe`), notes du juge de 4,0 à 4,7. Part via `ask_user` : 79 %, 53 %, 67 % (en moyenne 10 sur 15).
+
+**Reste** (non corrigé, plus de reprise autorisée) : D9 sous le seuil, des messages du FDE ne finissent pas par la ligne d'avancement (cause probable : texte après ou sans texte autour de `ask_user`) ; D1 sur P2 à confirmer (variabilité du niveau). P6 non rejoué. À reprendre par l'humain.
+
 ### 2026-12-08 — `build-system.md` (étape 12)
 
 **Constat** : `proportionnalite` notée 3 sur 5 sur `poc` et `equipe` ; le juge relève des mécanismes non demandés (approbations et Langfuse en poc, parcours d'envoi parallèle en equipe).

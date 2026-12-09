@@ -63,3 +63,23 @@ async def test_token_cap_stops_the_calls(tmp_path, monkeypatch):
     llm.set_client(client)
     assert await smoke_real.run(tmp_path) == 1
     assert len(client.calls) == 1
+
+
+def test_answer_ask_gives_one_line_per_question():
+    questions = [
+        {"text": "Outil", "type": "single", "options": ["Gmail", "Outlook"]},
+        {"text": "Volume", "type": "scale", "min": 10, "max": 90},
+    ]
+    assert smoke_real.answer_ask(questions) == "Outil : Gmail\nVolume : 10"
+
+
+async def test_structured_question_is_answered_automatically(tmp_path, capsys):
+    ask = {"questions": [{"id": "q", "text": "Outil", "type": "yesno"}]}
+    script = [
+        msg(text("Un instant.\n\n*Découverte*"), tool("ask_user", ask)),
+        reply(REPLY, 900),
+        reply(REPLY, 900),
+    ]
+    llm.set_client(FakeClient(script))
+    await smoke_real.run(tmp_path / "reports")
+    assert "Questions structurées posées : 1" in capsys.readouterr().out

@@ -249,3 +249,44 @@ async def test_tokens_are_written_as_soon_as_they_are_consumed(tmp_path, monkeyp
     with pytest.raises(KeyboardInterrupt):
         await evals.run([PERSONA], tmp_path, tokens_file=tokens_file)
     assert int(tokens_file.read_text()) > 0
+
+
+ASKS = [
+    {"id": "a", "text": "Combien de mails", "type": "scale", "min": 10, "max": 200, "unit": "par jour"},
+    {"id": "b", "text": "Outil", "type": "single", "options": ["Gmail", "Outlook"]},
+    {"id": "c", "text": "Validation", "type": "yesno"},
+]
+
+
+def test_describe_questions_shows_options_range_and_yesno():
+    out = evals.describe_questions(ASKS)
+    assert "1. Combien de mails (échelle de 10 à 200 par jour)" in out
+    assert "2. Outil (choix unique : Gmail / Outlook)" in out
+    assert "3. Validation (oui ou non)" in out
+
+
+def test_ask_user_questions_count_in_d4_and_share():
+    result = evals.score(PERSONA, _transcript(asked=5), JUDGE)
+    assert result["questions"] == 10 and result["asked"] == 5 and result["ask_share"] == 0.5
+    assert evals.score(PERSONA, _transcript(asked=40), JUDGE)["checks"]["D4"] is False
+
+
+async def test_interview_answers_structured_questions(monkeypatch):
+    client = FakeClient(
+        [
+            msg(
+                text("Voyons.\n\n*Découverte · niveau à déterminer*"),
+                tool("ask_user", {"questions": ASKS[:2]}),
+            ),
+            msg(text("Outil : Gmail")),  # simulateur
+            msg(text("Fin.\n\n*Découverte · niveau poc*")),
+        ]
+    )
+    llm.set_client(client)
+    monkeypatch.setattr(evals, "MAX_FDE_MESSAGES", 2)
+    monkeypatch.setattr(build, "start", lambda *a, **k: None)
+    transcript = await evals.interview(PERSONA, evals.Budget(10**9))
+    assert transcript["asked"] == 2
+    simulator_input = client.calls[1]["messages"][-1]["content"]
+    text_in = simulator_input if isinstance(simulator_input, str) else simulator_input[0]["text"]
+    assert "choix unique : Gmail / Outlook" in text_in
