@@ -185,6 +185,7 @@ button { font: inherit; cursor: pointer; }
 .ask-choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ask-other { min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font: inherit; }
 .ask-controls input[type=range] { width: 100%; accent-color: var(--accent); min-height: 44px; }
+.ask-bounds { display: flex; justify-content: space-between; font-size: 0.85em; color: var(--text-2); }
 .ask-value { font-weight: 600; color: var(--accent); }
 .ask .btn { justify-self: start; min-height: 44px; }
 .ask .btn:disabled { opacity: .5; cursor: not-allowed; }

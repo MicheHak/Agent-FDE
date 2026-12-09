@@ -77,3 +77,4 @@
 - [ ] **[E12] à rejouer par l'humain** : `production` évalué avec succès (E12b) ; `poc` et `equipe` (proportionnalité 3 < 3,5) non remesurés depuis le réglage de `build-system.md`.
 - [ ] **Tokens d'un appel coupé non comptés** (evals/run_dossier_evals.py, `counted`) : l'usage n'est lu qu'à la fin du flux ; le plafond sous-estime la facture après une coupure réseau.
 - [ ] **PROGRESS.md racine, Définition de fini** : l'introduction, la ligne US et la ligne « Cache de prompt » disent encore « clé manquante », alors que les étapes 10 et 11 ont tourné (cache constaté : 5 884). À réactualiser.
+- [F5] e2e test_ui.py::test_delete_asks_confirmation échoue déjà avant F5 (Playwright, hors tâche).

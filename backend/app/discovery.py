@@ -253,12 +253,50 @@ async def _call_model(session: dict, emit: Emit) -> tuple[list[dict], str | None
     return content or [{"type": "text", "text": EMPTY_REPLY}], note
 
 
+PROGRESS_LINE = re.compile(r"^\*[^*].*\*$")
+
+
+def progress_line(session: dict) -> str:
+    """Ligne d'avancement (règle D9) construite depuis l'état de la session."""
+    level = session.get("level")
+    if level not in LEVELS:
+        return "*Découverte · niveau à déterminer*"
+    answers = sum(
+        1 for m in session["messages"] if m["role"] == "user" and isinstance(m["content"], str)
+    )
+    return f"*Découverte · niveau {level} · thèmes couverts {min(answers, 10)}/10*"
+
+
+def ensure_progress_line(session: dict, content: list[dict], emit: Emit) -> None:
+    """Si le message finit par `ask_user` sans ligne d'avancement, l'ajoute (stocké et diffusé)."""
+    idx = next(
+        (i for i, b in enumerate(content) if b["type"] == "tool_use" and b["name"] == ASK_TOOL),
+        None,
+    )
+    if idx is None:
+        return
+    texts = [i for i in range(idx) if content[i]["type"] == "text" and content[i]["text"].strip()]
+    if texts:
+        lines = [x for x in content[texts[-1]]["text"].splitlines() if x.strip()]
+        if PROGRESS_LINE.match(lines[-1].strip()):
+            return
+    line = progress_line(session)
+    if texts:
+        block = content[texts[-1]]
+        block["text"] = block["text"].rstrip() + "\n\n" + line
+        emit({"type": "text", "text": "\n\n" + line})
+    else:
+        content.insert(idx, {"type": "text", "text": line})
+        emit({"type": "text", "text": line})
+
+
 async def _converse(session: dict, emit: Emit, texts: list[str]) -> None:
     """Boucle d'au plus MAX_MODEL_CALLS appels ; remplit `texts` avec les réponses."""
     for _ in range(MAX_MODEL_CALLS):
         if texts:
             emit({"type": "text", "text": "\n\n"})
         content, note = await _call_model(session, emit)
+        ensure_progress_line(session, content, emit)
         session["messages"].append({"role": "assistant", "content": content})
         texts += [
             b["text"]

@@ -160,7 +160,12 @@ function askControl(q, index, report) {
     };
     range.addEventListener("input", sync);
     range.setAttribute("aria-label", q.text);
-    box.append(range, out);
+    const unit = q.unit ? ` ${q.unit}` : "";
+    const bounds = el("div", "ask-bounds");
+    bounds.append(el("span", "ask-min"), el("span", "ask-max"));
+    bounds.firstChild.textContent = `${q.min}${unit}`;
+    bounds.lastChild.textContent = `${q.max}${unit}`;
+    box.append(range, bounds, out);
     sync();
     return box;
   }

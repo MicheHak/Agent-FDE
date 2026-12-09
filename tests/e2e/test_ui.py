@@ -382,6 +382,11 @@ def test_ask_single_and_scale_send_readable_answer(browser, tmp_path):
         expect(page.locator(".ask-value")).to_contain_text("personnes")
         expect(page.locator(".ask button[type=submit]")).to_be_disabled()
         page.get_by_label("Chaque semaine").check()
+        lo, hi = page.locator(".ask-min").inner_text(), page.locator(".ask-max").inner_text()
+        mn, mx = page.locator(".ask input[type=range]").get_attribute("min"), page.locator(
+            ".ask input[type=range]"
+        ).get_attribute("max")
+        assert lo.startswith(mn) and hi.startswith(mx) and "personnes" in lo and "personnes" in hi
         capture(page, "questions")
         before = page.locator(".ask-value").inner_text()
         page.locator(".ask input[type=range]").press("ArrowRight")

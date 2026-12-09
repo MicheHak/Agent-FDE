@@ -83,3 +83,28 @@ async def test_ask_survives_reload_via_api():
         assert '"type": "ask"' in response.text or '"type":"ask"' in response.text
         view = (await client.get(f"/api/sessions/{sid}")).json()
         assert view["ask"][0]["id"] == "a" and view["ask"][0]["allow_other"] is True
+
+
+async def test_progress_line_added_when_missing():
+    session = storage.new_session()
+    call = msg(text("Voyons."), tool("ask_user", {"questions": [SINGLE]}))
+    _, events = await turn(session, [call])
+    stored = session["messages"][-2]["content"][0]["text"]
+    assert discovery.PROGRESS_LINE.match(stored.splitlines()[-1])
+    assert stored.splitlines()[-1] == "*Découverte · niveau à déterminer*"
+    streamed = "".join(e["text"] for e in events if e["type"] == "text")
+    assert streamed.endswith("*Découverte · niveau à déterminer*")
+    assert session["chat_log"][-1]["text"].endswith("*Découverte · niveau à déterminer*")
+
+
+async def test_progress_line_kept_when_present_and_uses_level():
+    session = storage.new_session()
+    ok = "Voyons.\n\n*Découverte · niveau poc · thèmes couverts 2/10*"
+    _, events = await turn(session, [msg(text(ok), tool("ask_user", {"questions": [SINGLE]}))])
+    assert session["messages"][-2]["content"][0]["text"] == ok
+    session2 = storage.new_session()
+    session2["level"] = "equipe"
+    await turn(session2, [msg(text("Voyons."), tool("ask_user", {"questions": [SINGLE]}))])
+    assert session2["messages"][-2]["content"][0]["text"].endswith(
+        "*Découverte · niveau equipe · thèmes couverts 1/10*"
+    )
