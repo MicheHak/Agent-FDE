@@ -405,41 +405,51 @@ def _indent(line: str) -> int:
     return len(line) - len(line.lstrip())
 
 
-def _deny_span_continues(line: str, depth: int, yaml_indent: int | None) -> tuple[int, int | None, bool]:
-    """Met à jour l'état d'une liste d'interdits ; renvoie (profondeur, indentation YAML, continue)."""
-    opened = sum(line.count(c) for c in "[({")
-    closed = sum(line.count(c) for c in "])}")
+_ALLOW_KEY = re.compile(r"(?<![A-Za-z])(?:allow\w*|tools)[\"']?\s*[=:]", re.IGNORECASE)
+_DENY_KEY = re.compile(r"(?:disallow|deny|denied|block|forbid)\w*[\"']?\s*[=:]?", re.IGNORECASE)
+
+
+def _span_continues(rest: str, depth: int, yaml_indent: int | None) -> tuple[int, bool]:
+    """Profondeur de crochets après `rest` (valeur de la clé seule) ; True si la liste continue."""
+    opened = sum(rest.count(c) for c in "[({")
+    closed = sum(rest.count(c) for c in "])}")
     depth = max(0, depth + opened - closed)
-    if yaml_indent is not None:
-        return depth, yaml_indent, True
-    return depth, None, depth > 0 or line.rstrip().endswith("\\")
+    return depth, yaml_indent is not None or depth > 0 or rest.rstrip().endswith("\\")
 
 
 def _v16_risky_tools(files: Files, level: str) -> list[str]:
-    """Outils à risque dans une liste d'outils AUTORISÉS (listes d'interdits et docs ignorées).
+    """Outils à risque dans une liste d'outils AUTORISÉS (interdits, assertions, docs ignorés).
 
-    Une liste d'interdits peut s'étendre sur plusieurs lignes (crochets, parenthèses,
-    continuation par antislash, liste YAML) : ses lignes ne sont jamais signalées.
+    Chaque ligne est rattachée à la liste (clé + crochets/antislash/YAML) qui la contient ;
+    sans rattachement à une clé d'outils autorisés, rien n'est signalé.
     """
     errors = []
     for path, text in _readable(files):
         if path.endswith(".md"):
             continue
-        depth, yaml_indent, in_deny = 0, None, False
+        kind, depth, yaml_indent = None, 0, None
         for number, line in enumerate(text.split("\n"), start=1):
-            if in_deny and yaml_indent is not None:
+            if kind and yaml_indent is not None:
                 item = line.strip()
                 if item and not (_indent(line) > yaml_indent or item.startswith("- ")):
-                    in_deny, yaml_indent, depth = False, None, 0
-            if in_deny:
-                depth, yaml_indent, in_deny = _deny_span_continues(line, depth, yaml_indent)
-                continue
-            if _DENY_MARK.search(line):
-                yaml_indent = _indent(line) if line.rstrip().endswith(":") else None
-                depth, yaml_indent, in_deny = _deny_span_continues(line, 0, yaml_indent)
-                continue
-            match = _RISKY_TOOLS.search(line)
-            if match and "signalé" not in line and "signale" not in line:
+                    kind, depth, yaml_indent = None, 0, None
+            scope, rest = kind, line
+            if kind:
+                depth, cont = _span_continues(line, depth, yaml_indent)
+                if not cont:
+                    kind = None
+            else:
+                deny, allow = _DENY_KEY.search(line), _ALLOW_KEY.search(line)
+                key = deny or allow
+                if key and not (deny and allow and allow.start() < deny.start()):
+                    kind = scope = "deny" if deny else "allow"
+                    rest = line[key.end():]
+                    yaml_indent = _indent(line) if line.rstrip().endswith(":") else None
+                    depth, cont = _span_continues(rest, 0, yaml_indent)
+                    if not cont:
+                        kind, yaml_indent = None, None
+            match = _RISKY_TOOLS.search(rest)
+            if scope == "allow" and match and "signalé" not in line and "signale" not in line:
                 errors.append(
                     f"{path} ligne {number} : outil autorisé à risque ({match.group(0)}) : "
                     "retire-le de la liste d'un sous-agent, ou signale-le sur la même ligne (« signalé »)"

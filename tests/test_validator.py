@@ -332,6 +332,13 @@ def test_v16_multiline_deny_lists(equipe):
     assert errors(equipe, "equipe") == []
     put(equipe, "app/sub.py", 'ALLOWED = ["Bash(npm:*)", "Bash(yarn:*)"]\n')
     assert len(errors(equipe, "equipe")) == 1
+    # Appel multi-lignes : la liste d'autorisés qui suit des interdits reste vue.
+    call = 'o = Opts(disallowed_tools=DENY,\n    allowed_tools=["Bash(cat:*)"],\n)\n'
+    put(equipe, "app/sub.py", call)
+    assert [e.split(" : ")[0] for e in errors(equipe, "equipe")] == ["app/sub.py ligne 2"]
+    # Assertions et commentaires hors liste d'autorisés : rien à signaler.
+    put(equipe, "app/sub.py", 'assert "WebFetch" not in options.allowed_tools\n# WebFetch exclu\n')
+    assert errors(equipe, "equipe") == []
 
 
 def test_finalize_refuses_soft_compose_then_accepts():
