@@ -451,7 +451,7 @@ def test_ask_usable_on_mobile(browser, tmp_path):
 
 def _building_view(client_session: dict, **progress) -> dict:
     base = {
-        "state": "running", "turn": 3, "max_turns": 90, "files_written": 4, "files_expected": 10,
+        "state": "running", "turn": 3, "max_turns": 90, "files_written": 20, "files_expected": 50,
         "last_file": "docs/process.md", "started_at": 0, "last_activity_at": 0,
         "elapsed_seconds": 125, "idle_seconds": 5,
     }
@@ -466,7 +466,7 @@ def test_progress_banner_running_stalled_and_reload(browser, tmp_path):
         stored = page.evaluate("fetch('/api/sessions', {method: 'POST'}).then(r => r.json())")
         session_id = stored["id"]
         page.goto(f"{url}/#/s/{session_id}")
-        mode = {"idle": 5, "state": "running", "written": 4}
+        mode = {"idle": 5, "state": "running", "written": 20}
 
         def fake(route):
             view = _building_view(
@@ -489,9 +489,9 @@ def test_progress_banner_running_stalled_and_reload(browser, tmp_path):
         capture(page, "progression")
         mode["idle"] = 400
         expect(page.locator("#progress-alert")).to_contain_text("Aucune activité depuis", timeout=8_000)
-        mode["written"] = 10
+        mode["written"] = 50
         expect(page.locator("#progress-detail")).to_contain_text("estimation 95 %", timeout=8_000)
-        mode["written"] = 12
+        mode["written"] = 55
         expect(page.locator("#progress-detail")).to_contain_text(
             "estimation dépassée, construction toujours en cours", timeout=8_000
         )
