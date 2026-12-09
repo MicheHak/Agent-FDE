@@ -43,7 +43,7 @@ async def test_auth(monkeypatch):
     async with api() as client:
         assert (await client.get("/api/sessions")).status_code == 401
         assert (await client.post("/api/sessions", headers={"X-Access-Token": "faux"})).status_code == 401
-        assert (await client.get("/api/health")).json() == {"status": "ok", "version": "1.0.0"}
+        assert (await client.get("/api/health")).json() == {"status": "ok", "version": "1.1.0"}
         assert (await client.get("/api/config")).json()["auth_required"] is True
         assert (await client.post("/api/login", json={"password": "sésame"})).json() == {"ok": True}
         # Le navigateur envoie les en-têtes en latin-1.
@@ -67,7 +67,7 @@ async def test_config_fields_and_demo_mode(monkeypatch):
         assert (await client.get("/api/sessions")).status_code == 200  # sans mot de passe
         data = (await client.get("/api/config")).json()
         assert data == {
-            "version": "1.0.0",
+            "version": "1.1.0",
             "auth_required": False,
             "models": {"discovery": config.MODEL_DISCOVERY, "build": config.MODEL_BUILD},
             "models_ok": None,

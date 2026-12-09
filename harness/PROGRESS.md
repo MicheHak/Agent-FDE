@@ -38,3 +38,4 @@
 - Retouches F2 : régression test_securite corrigée (littéral DOMPurify.sanitize(marked.parse(text)) rétabli, \n→saut forcé pour messages user) ; suite 100 %, e2e ask 5/5.
 - **[F3]** Prompt `ask_user`, simulateur et smoke adaptés (+5 tests) ; smoke réel 6/6 ; évals ÉCHEC (D9 78 %, D1 P2), 1 reprise ciblée faite, 1,41 M tok, documenté dans PROGRESS racine. Suite verte.
 - **[F4]** Documentation 1.1.0 : README (questions à choix + capture), CHANGELOG, tableau des évolutions racine. Tests 98,6 % couverture, e2e verts, compose app healthy.
+- F4 retouches d'examen : __version__ passée à 1.1.0 (health, OpenAPI, generator_version) ; tests mis à jour, suite verte.
