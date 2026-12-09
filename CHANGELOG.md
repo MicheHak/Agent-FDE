@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 1.1.0 — 2026-12-09
+
+### Ajouté
+
+- Questions structurées pendant l'entretien : outil `ask_user` (choix unique, choix multiple, curseur, oui/non, jusqu'à 2 questions par message), événement SSE `ask`, rendu dans l'interface (« Autre… » pour une réponse libre) ; la réponse part comme message utilisateur « question : réponse ».
+- Prompt de découverte réglé pour utiliser `ask_user`, faux client de démonstration adapté.
+
+### Connu
+
+- Évaluation d'entretien après réglage : ÉCHEC (D9 78 %, D1 sur P2) ; voir « Réglages des prompts » de `PROGRESS.md`.
+
 ## 1.0.0 — 2026-12-08
 
 Première version. Pas encore vérifiée avec Docker ni avec l'API réelle (voir « Blocages » de `PROGRESS.md`) ; tag `v1.0.0` non posé.

@@ -19,6 +19,15 @@
 | 12 | Évaluations de dossier | [x] | 2026-12-08 | `etape-12` |
 | 13 | Durcissement, documentation, livraison | [x] | 2026-12-08 | `etape-13` |
 
+Évolutions 1.1.0 (hors plan, questions structurées) :
+
+| Évolution | Titre | Fait | Date | Commit |
+|---|---|---|---|---|
+| F1 | Backend `ask_user`, événement `ask` | [x] | 2026-12-09 | `evolution-01` |
+| F2 | Front des questions structurées | [x] | 2026-12-09 | `evolution-02` |
+| F3 | Prompt et essai réel | [x] | 2026-12-09 | `evolution-03` |
+| F4 | Documentation 1.1.0 | [x] | 2026-12-09 | `evolution-04` |
+
 La colonne « Commit » donne le préfixe du message de commit de l'étape.
 
 ## Environnement

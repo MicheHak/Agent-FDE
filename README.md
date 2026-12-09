@@ -79,7 +79,9 @@ Le coût estimé ne s'affiche que si les quatre tarifs sont renseignés.
 
 1. Ouvrir `https://<domaine>` et saisir le mot de passe.
 2. Cliquer sur « + Nouveau projet » et décrire le besoin. « Entrée » envoie, « Maj + Entrée » saute une ligne.
-3. Répondre aux questions. Le niveau retenu s'affiche avec sa justification.
+3. Répondre aux questions. Quand les réponses sont prévisibles (niveau, fréquence, volume, oui/non…), le FDE propose des questions à choix sous son message : boutons (choix unique), cases à cocher (choix multiple), curseur avec valeur et unité, ou oui/non, avec toujours « Autre… » pour répondre librement. Le niveau retenu s'affiche avec sa justification.
+
+   ![Questions à choix](docs/captures/questions.png)
 4. Relire le récapitulatif, le corriger si besoin, puis le valider : la construction démarre. Fermer l'onglet ne l'interrompt pas.
 5. Consulter les fichiers (aperçu au clic), puis « Télécharger le dossier (.zip) ».
 
