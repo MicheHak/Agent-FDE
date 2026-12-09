@@ -338,7 +338,7 @@ _FILE_SUFFIXES = {
     "toml", "cfg", "ini", "html", "js", "css", "lock", "example", "conf", "csv", "sql",
 }
 _RISKY_TOOLS = re.compile(
-    r"Bash\(cat:\*\)|Bash\((?:curl|wget|nc|ssh|npx?|node):\*\)|\bWebFetch\b|\bWebSearch\b"
+    r"Bash\(cat:\*\)|Bash\((?:curl|wget|nc|ssh|npx?|node|npm|pnpm|yarn):\*\)|\bWebFetch\b|\bWebSearch\b"
 )
 
 
@@ -401,16 +401,42 @@ def _v15_runbook_events(files: Files, level: str) -> list[str]:
 _DENY_MARK = re.compile(r"disallow|deny|denied|block|forbid", re.IGNORECASE)
 
 
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip())
+
+
+def _deny_span_continues(line: str, depth: int, yaml_indent: int | None) -> tuple[int, int | None, bool]:
+    """Met à jour l'état d'une liste d'interdits ; renvoie (profondeur, indentation YAML, continue)."""
+    opened = sum(line.count(c) for c in "[({")
+    closed = sum(line.count(c) for c in "])}")
+    depth = max(0, depth + opened - closed)
+    if yaml_indent is not None:
+        return depth, yaml_indent, True
+    return depth, None, depth > 0 or line.rstrip().endswith("\\")
+
+
 def _v16_risky_tools(files: Files, level: str) -> list[str]:
-    """Outils à risque dans une liste d'outils AUTORISÉS (listes d'interdits et docs ignorées)."""
+    """Outils à risque dans une liste d'outils AUTORISÉS (listes d'interdits et docs ignorées).
+
+    Une liste d'interdits peut s'étendre sur plusieurs lignes (crochets, parenthèses,
+    continuation par antislash, liste YAML) : ses lignes ne sont jamais signalées.
+    """
     errors = []
     for path, text in _readable(files):
         if path.endswith(".md"):
             continue
-        depth = 0  # profondeur de crochets à l'intérieur d'une liste d'interdits
+        depth, yaml_indent, in_deny = 0, None, False
         for number, line in enumerate(text.split("\n"), start=1):
-            if depth > 0 or _DENY_MARK.search(line):
-                depth = max(0, depth + line.count("[") - line.count("]"))
+            if in_deny and yaml_indent is not None:
+                item = line.strip()
+                if item and not (_indent(line) > yaml_indent or item.startswith("- ")):
+                    in_deny, yaml_indent, depth = False, None, 0
+            if in_deny:
+                depth, yaml_indent, in_deny = _deny_span_continues(line, depth, yaml_indent)
+                continue
+            if _DENY_MARK.search(line):
+                yaml_indent = _indent(line) if line.rstrip().endswith(":") else None
+                depth, yaml_indent, in_deny = _deny_span_continues(line, 0, yaml_indent)
                 continue
             match = _RISKY_TOOLS.search(line)
             if match and "signalé" not in line and "signale" not in line:

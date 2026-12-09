@@ -308,6 +308,32 @@ def test_v16_risky_tools(equipe):
     assert errors(equipe, "equipe") == []
 
 
+def test_v16_multiline_deny_lists(equipe):
+    py = (
+        "class S:\n    disallowed_tools: str = (\n"
+        '        "Bash(git push:*),"\n'
+        '        "Bash(curl:*),Bash(wget:*),WebFetch,WebSearch"\n    )\n'
+        'ALLOWED = ["Read"]\n'
+    )
+    put(equipe, "app/sub.py", py)
+    assert errors(equipe, "equipe") == []
+    put(equipe, "app/sub.py", 'x = 1\n')
+    put(equipe, "app/limits.env", "DISALLOWED_TOOLS=Bash(curl:*),WebFetch\n")
+    assert errors(equipe, "equipe") == []
+    put(equipe, "app/limits.env", "DISALLOWED_TOOLS=Bash(curl:*),\\\n  WebFetch\n")
+    assert errors(equipe, "equipe") == []
+    put(equipe, "app/conf.yml", "denied_tools:\n  - Bash(curl:*)\n  - WebFetch\nallowed:\n  - Read\n")
+    assert errors(equipe, "equipe") == []
+    allowed = 'allowed_tools = (\n    "Read",\n    "Bash(cat:*)",\n)\n'
+    put(equipe, "app/sub.py", allowed)
+    got = errors(equipe, "equipe")
+    assert [e.split(" : ")[0] for e in got] == ["app/sub.py ligne 3"]
+    put(equipe, "app/sub.py", 'allowed_tools = (\n    "Bash(cat:*)",  # signalé\n)\n')
+    assert errors(equipe, "equipe") == []
+    put(equipe, "app/sub.py", 'ALLOWED = ["Bash(npm:*)", "Bash(yarn:*)"]\n')
+    assert len(errors(equipe, "equipe")) == 1
+
+
 def test_finalize_refuses_soft_compose_then_accepts():
     session = storage.new_session()
     session["level"] = "equipe"
