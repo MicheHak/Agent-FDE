@@ -383,11 +383,15 @@ def test_ask_single_and_scale_send_readable_answer(browser, tmp_path):
         expect(page.locator(".ask button[type=submit]")).to_be_disabled()
         page.get_by_label("Chaque semaine").check()
         capture(page, "questions")
+        before = page.locator(".ask-value").inner_text()
         page.locator(".ask input[type=range]").press("ArrowRight")
+        after = page.locator(".ask-value").inner_text()
+        assert after != before and "personnes" in after
         page.click(".ask button[type=submit]")
         expect(page.locator(".ask")).to_have_count(0)
         last = page.locator(".msg.user .body").last
         expect(last).to_contain_text("À quelle fréquence l'agent sera-t-il utilisé ? : Chaque semaine")
+        expect(last).to_contain_text(f" : {after}")
         page.close()
 
 
@@ -409,6 +413,8 @@ def test_ask_multi_with_other_and_yesno(browser, tmp_path):
         submit.click()
         expect(page.locator(".msg.user .body").last).to_contain_text("Quelles sources ? : Web, Slack")
         expect(page.locator(".msg.user .body").last).to_contain_text("Données personnelles ? : Non")
+        # une ligne par question : retour à la ligne visible (<br>)
+        assert page.locator(".msg.user .body br").count() >= 1
 
 
 def test_ask_yesno_single_question_and_free_typing_disables(browser, tmp_path):

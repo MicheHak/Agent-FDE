@@ -122,7 +122,7 @@ function messageNode(role, text) {
   const node = el("div", `msg ${role}`);
   if (WHO[role]) node.append(el("div", "who", WHO[role]));
   const body = el("div", "body");
-  body.innerHTML = md(text);
+  body.innerHTML = md(text, role === "user");
   node.append(body);
   return node;
 }
@@ -375,8 +375,8 @@ function renderAll() {
 
 // --- markdown ---
 
-function md(text) {
-  return DOMPurify.sanitize(marked.parse(text));
+function md(text, breaks = false) {
+  return DOMPurify.sanitize(marked.parse(text, { breaks }));
 }
 
 let mermaidCount = 0;

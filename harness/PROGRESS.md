@@ -34,3 +34,4 @@
 - **[F1]** Backend questions structurées : outil `ask_user` (tools-ask.json), validation serveur, événement SSE `ask`, `pending_ask` en session + `ask` dans la vue ; tests/test_ask.py (11 tests). Suite verte, ruff propre.
 - **[F1]** Retouches d'examen : faux client de démonstration émet ask_user (single+scale) au 1er tour ; test_demo vérifie événement ask et vue session. Suite verte, ruff propre.
 - **[F2]** Front des questions structurées (single/multi/scale/yesno, « Autre… », réponse lisible, mobile) ; 5 tests e2e, captures. Suite verte, ruff propre.
+- F2 retouches d'examen : breaks:true pour messages utilisateur (une ligne par question), test scale vérifie valeur et ligne envoyée ; e2e -k ask 5/5.
