@@ -33,3 +33,4 @@
 - **[E12b]** `production` réel : RÉUSSI (X1, X3, X5, juge 4-5), 2,91 M tok, 2052 s ; cumul 12,12 M. Reste : proportionnalité 3 sur poc/equipe, non remesurée. README, checklist, 1 test rouge avant. Suite verte, ruff propre.
 - **[F1]** Backend questions structurées : outil `ask_user` (tools-ask.json), validation serveur, événement SSE `ask`, `pending_ask` en session + `ask` dans la vue ; tests/test_ask.py (11 tests). Suite verte, ruff propre.
 - **[F1]** Retouches d'examen : faux client de démonstration émet ask_user (single+scale) au 1er tour ; test_demo vérifie événement ask et vue session. Suite verte, ruff propre.
+- **[F2]** Front des questions structurées (single/multi/scale/yesno, « Autre… », réponse lisible, mobile) ; 5 tests e2e, captures. Suite verte, ruff propre.

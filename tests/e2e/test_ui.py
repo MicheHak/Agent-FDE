@@ -347,3 +347,92 @@ def test_retention_is_shown_under_the_project_list(browser, tmp_path, days, text
         expect(mention).to_have_text(text)
         expect(mention).to_be_visible(visible=bool(text))
         page.close()
+
+
+# --- questions structurées (évolution F2) ---
+
+
+@contextmanager
+def _open_with_ask(browser, tmp_path, questions=None):
+    """Projet démo après un premier échange ; `questions` remplace l'ask servi à la vue."""
+    with server(tmp_path) as url:
+        page = new_page(browser, url)
+        page.click("#btn-new")
+        send(page, "Je veux suivre mes concurrents")
+        expect(page.locator(".ask")).to_be_visible(timeout=15_000)
+        if questions is not None:
+            def patch(route):
+                body = route.fetch().json()
+                body["ask"] = questions
+                route.fulfill(json=body)
+
+            page.route(re.compile(r".*/api/sessions/[^/?]+$"), patch)
+            page.reload()
+            expect(page.locator(".ask")).to_be_visible()
+        yield page
+        page.close()
+
+
+def test_ask_single_and_scale_send_readable_answer(browser, tmp_path):
+    with server(tmp_path) as url:
+        page = new_page(browser, url)
+        page.click("#btn-new")
+        send(page, "Je veux suivre mes concurrents")
+        expect(page.locator(".ask")).to_be_visible(timeout=15_000)
+        expect(page.locator(".ask-value")).to_contain_text("personnes")
+        expect(page.locator(".ask button[type=submit]")).to_be_disabled()
+        page.get_by_label("Chaque semaine").check()
+        capture(page, "questions")
+        page.locator(".ask input[type=range]").press("ArrowRight")
+        page.click(".ask button[type=submit]")
+        expect(page.locator(".ask")).to_have_count(0)
+        last = page.locator(".msg.user .body").last
+        expect(last).to_contain_text("À quelle fréquence l'agent sera-t-il utilisé ? : Chaque semaine")
+        page.close()
+
+
+def test_ask_multi_with_other_and_yesno(browser, tmp_path):
+    questions = [
+        {"id": "m", "text": "Quelles sources ?", "type": "multi", "options": ["Web", "Mails"]},
+        {"id": "y", "text": "Données personnelles ?", "type": "yesno", "allow_other": False},
+    ]
+    with _open_with_ask(browser, tmp_path, questions) as page:
+        submit = page.locator(".ask button[type=submit]")
+        expect(submit).to_be_disabled()
+        page.get_by_label("Web").check()
+        page.get_by_label("Autre…").check()
+        expect(page.locator(".ask-other")).to_be_visible()
+        expect(submit).to_be_disabled()  # « Autre » sans texte
+        page.fill(".ask-other", "Slack")
+        page.get_by_label("Non").check()
+        expect(submit).to_be_enabled()
+        submit.click()
+        expect(page.locator(".msg.user .body").last).to_contain_text("Quelles sources ? : Web, Slack")
+        expect(page.locator(".msg.user .body").last).to_contain_text("Données personnelles ? : Non")
+
+
+def test_ask_yesno_single_question_and_free_typing_disables(browser, tmp_path):
+    questions = [{"id": "y", "text": "Données personnelles ?", "type": "yesno"}]
+    with _open_with_ask(browser, tmp_path, questions) as page:
+        page.get_by_label("Oui").check()
+        page.click(".ask button[type=submit]")
+        expect(page.locator(".msg.user .body").last).to_contain_text("Données personnelles ? : Oui")
+
+
+def test_ask_disappears_when_user_types_freely(browser, tmp_path):
+    with _open_with_ask(browser, tmp_path) as page:
+        send(page, "Plutôt un texte libre")
+        expect(page.locator(".ask")).to_have_count(0)
+
+
+def test_ask_usable_on_mobile(browser, tmp_path):
+    with server(tmp_path) as url:
+        page = new_page(browser, url, 390, 800)
+        page.click("#btn-sidebar")
+        page.click("#btn-new")
+        send(page, "Je veux suivre mes concurrents")
+        expect(page.locator(".ask")).to_be_visible(timeout=15_000)
+        box = page.locator(".ask").bounding_box()
+        assert box["x"] >= 0 and box["x"] + box["width"] <= 390
+        capture(page, "questions-mobile")
+        page.close()

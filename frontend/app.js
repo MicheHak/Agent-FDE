@@ -127,6 +127,104 @@ function messageNode(role, text) {
   return node;
 }
 
+// --- questions structurées (évolution hors specs : événement `ask`) ---
+
+// Réponse lisible : une ligne « question : réponse » par question.
+function askAnswerText(questions, answers) {
+  return questions.map((q, i) => `${q.text} : ${answers[i]}`).join("\n");
+}
+
+function askChoice(label, type, name, onPick) {
+  const wrap = el("label", "ask-choice");
+  const input = el("input");
+  input.type = type;
+  input.name = name;
+  input.addEventListener("change", () => onPick(input));
+  wrap.append(input, el("span", "", label));
+  return { wrap, input };
+}
+
+// Contrôle d'une question ; `report(valeur|null)` signale la réponse courante.
+function askControl(q, index, report) {
+  const box = el("div", "ask-controls");
+  const name = `ask-${q.id}-${index}`;
+  const other = q.allow_other !== false && (q.type === "single" || q.type === "multi");
+  if (q.type === "scale") {
+    const range = el("input");
+    Object.assign(range, { type: "range", min: q.min, max: q.max, step: q.step || 1 });
+    range.value = Math.round((q.min + q.max) / 2 / (q.step || 1)) * (q.step || 1);
+    const out = el("output", "ask-value");
+    const sync = () => {
+      out.textContent = `${range.value}${q.unit ? ` ${q.unit}` : ""}`;
+      report(out.textContent);
+    };
+    range.addEventListener("input", sync);
+    range.setAttribute("aria-label", q.text);
+    box.append(range, out);
+    sync();
+    return box;
+  }
+  const options = q.type === "yesno" ? ["Oui", "Non"] : q.options;
+  const multi = q.type === "multi";
+  const text = el("input", "ask-other");
+  text.type = "text";
+  text.placeholder = "Votre réponse…";
+  text.hidden = true;
+  text.setAttribute("aria-label", "Autre réponse");
+  let otherBox = null;
+  const refresh = () => {
+    const picked = [...box.querySelectorAll("input.pick:checked")].map((i) => i.value);
+    const free = otherBox?.checked ? text.value.trim() : null;
+    text.hidden = !otherBox?.checked;
+    if (otherBox?.checked && !free) return report(null);
+    const all = free ? [...picked, free] : picked;
+    report(all.length ? all.join(", ") : null);
+  };
+  const row = el("div", q.type === "yesno" ? "ask-options inline" : "ask-options");
+  options.forEach((label) => {
+    const c = askChoice(label, multi ? "checkbox" : "radio", name, refresh);
+    c.input.className = "pick";
+    c.input.value = label;
+    row.append(c.wrap);
+  });
+  if (other) {
+    const c = askChoice("Autre…", multi ? "checkbox" : "radio", name, refresh);
+    otherBox = c.input;
+    row.append(c.wrap);
+  }
+  text.addEventListener("input", refresh);
+  box.append(row);
+  if (other) box.append(text);
+  return box;
+}
+
+function askNode(questions) {
+  const node = el("form", "ask");
+  node.setAttribute("aria-label", "Questions du FDE");
+  const answers = questions.map(() => null);
+  const submit = el("button", "btn btn-primary", "Valider");
+  submit.type = "submit";
+  submit.disabled = true;
+  questions.forEach((q, i) => {
+    const group = el("fieldset", "ask-q");
+    group.append(el("legend", "", q.text));
+    group.append(askControl(q, i, (value) => {
+      answers[i] = value;
+      submit.disabled = answers.some((a) => !a);
+    }));
+    node.append(group);
+  });
+  node.append(submit);
+  node.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (answers.some((a) => !a)) return;
+    node.querySelectorAll("input, button").forEach((n) => { n.disabled = true; });
+    $("input").value = askAnswerText(questions, answers);
+    send();
+  });
+  return node;
+}
+
 function nearBottom() {
   const chat = $("chat");
   return chat.scrollHeight - chat.scrollTop - chat.clientHeight <= 80;
@@ -148,6 +246,7 @@ function renderChat() {
   } else {
     nodes = [messageNode("assistant", WELCOME), ...session.chat.map((m) => messageNode(m.role, m.text))];
     const stream = activeStream();
+    if (session.ask && !stream && session.phase === "discovery") nodes.push(askNode(session.ask));
     if (stream) {
       // Le serveur peut déjà avoir enregistré le message envoyé (retour sur le projet).
       const last = session.chat.at(-1);
@@ -475,6 +574,8 @@ function handleEvent(stream, event) {
   if (event.type === "text") {
     stream.text += event.text;
     renderStreamSoon();
+  } else if (event.type === "ask" && shown) {
+    state.current.ask = event.questions;
   } else if (event.type === "level" && shown) {
     Object.assign(state.current, { level: event.level, level_reason: event.reason });
     renderPanel();
@@ -487,6 +588,7 @@ async function send() {
   if (!text || !session || state.streaming || $("input").disabled) return;
   const stream = { sessionId: session.id, userText: text, text: "" };
   state.streaming = stream;
+  session.ask = null; // réponse ou texte libre : les widgets ne servent plus
   $("input").value = "";
   autoGrow();
   if (session.phase === "discovery") renderChat();
