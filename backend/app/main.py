@@ -180,6 +180,7 @@ def view(session: dict) -> dict:
     return {
         **{key: session[key] for key in keys},
         "chat": session["chat_log"],
+        "ask": session.get("pending_ask"),
         "cost_usd": llm.cost_usd(session["usage"]),
         "error": session["error"],
         "updated_at": session["updated_at"],

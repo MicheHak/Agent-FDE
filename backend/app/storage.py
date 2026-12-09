@@ -30,6 +30,7 @@ def _defaults() -> dict:
         "messages": [],
         "build_messages": [],
         "chat_log": [],
+        "pending_ask": None,
         "files": [],
         "events": [],
         "summary": None,

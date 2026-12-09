@@ -26,7 +26,59 @@ TRUNCATED_NOTE = (
 BUILD_NOTE = "Brief validé — construction du dossier lancée. Vous pouvez fermer cette page, elle continue."
 REOPEN_NOTE = "Entretien rouvert. Dites ce qui doit changer."
 
+ASK_TYPES = ("single", "multi", "scale", "yesno")
+ASK_TOOL = "ask_user"
+ASK_NOTE = "Questions affichées à l'utilisateur. Attends sa réponse."
+
 Emit = Callable[[dict], None]
+
+
+def _check_question(q: object, index: int) -> tuple[dict | None, str | None]:
+    """Question normalisée (allow_other par défaut à vrai) ou message d'erreur."""
+    label = f"Question {index}"
+    if not isinstance(q, dict):
+        return None, f"{label} : objet attendu."
+    for name in ("id", "text"):
+        if not isinstance(q.get(name), str) or not q[name].strip():
+            return None, f"{label} : le champ {name} est obligatoire."
+    kind = q.get("type")
+    if kind not in ASK_TYPES:
+        return None, f"{label} : type invalide, choisis parmi {', '.join(ASK_TYPES)}."
+    out = {k: q[k] for k in ("id", "text", "type", "unit") if k in q}
+    out["allow_other"] = q.get("allow_other", True)
+    if not isinstance(out["allow_other"], bool):
+        return None, f"{label} : allow_other doit être un booléen."
+    if kind in ("single", "multi"):
+        options = q.get("options")
+        ok = isinstance(options, list) and 2 <= len(options) <= 8
+        if not ok or not all(isinstance(o, str) and o.strip() for o in options):
+            return None, f"{label} : options (2 à 8 textes non vides) obligatoires pour {kind}."
+        out["options"] = options
+    if kind == "scale":
+        nums = [q.get(k) for k in ("min", "max")]
+        if not all(isinstance(n, int) and not isinstance(n, bool) for n in nums) or nums[0] >= nums[1]:
+            return None, f"{label} : scale exige min et max entiers avec min < max."
+        step = q.get("step", 1)
+        if not isinstance(step, int) or isinstance(step, bool) or step < 1:
+            return None, f"{label} : step doit être un entier positif."
+        out.update(min=nums[0], max=nums[1], step=step)
+    return out, None
+
+
+def validate_ask(args: dict) -> tuple[list[dict], str | None]:
+    """Questions validées, ou message d'erreur renvoyé au modèle."""
+    questions = args.get("questions")
+    if not isinstance(questions, list) or not 1 <= len(questions) <= 2:
+        return [], "questions : fournis 1 ou 2 questions."
+    checked = []
+    for i, q in enumerate(questions, 1):
+        item, error = _check_question(q, i)
+        if error:
+            return [], error
+        checked.append(item)
+    if len({q["id"] for q in checked}) != len(checked):
+        return [], "Les identifiants de questions doivent être distincts."
+    return checked, None
 
 
 def _schema_errors(brief: dict) -> list[str]:
@@ -135,6 +187,15 @@ def _set_level(session: dict, args: dict, emit: Emit) -> tuple[str, bool]:
     return f"Niveau enregistré : {level}.", False
 
 
+def _ask(session: dict, args: dict, emit: Emit) -> tuple[str, bool]:
+    questions, error = validate_ask(args)
+    if error:
+        return error, True
+    session["pending_ask"] = questions
+    emit({"type": "ask", "questions": questions})
+    return ASK_NOTE, False
+
+
 def _run_tools(session: dict, tool_uses: list[dict], emit: Emit) -> tuple[list[dict], dict | None]:
     """Un tool_result par tool_use, dans l'ordre ; renvoie aussi le brief accepté."""
     results, brief = [], None
@@ -143,6 +204,8 @@ def _run_tools(session: dict, tool_uses: list[dict], emit: Emit) -> tuple[list[d
         is_error = False
         if name == "set_level":
             content, is_error = _set_level(session, args, emit)
+        elif name == ASK_TOOL:
+            content, is_error = _ask(session, args, emit)
         elif name == "start_build":
             errors = validate_brief(args)
             if errors:
@@ -169,7 +232,7 @@ async def _call_model(session: dict, emit: Emit) -> tuple[list[dict], str | None
         max_tokens=config.DISCOVERY_MAX_TOKENS,
         system=llm.system_block(prompts.load("discovery-system")),
         messages=llm.with_cache(session["messages"]),
-        tools=prompts.tools("discovery"),
+        tools=prompts.tools("discovery") + prompts.tools("ask"),
         on_text=lambda chunk: emit({"type": "text", "text": chunk}),
     )
     llm.add_usage(session, final.usage)
@@ -213,16 +276,21 @@ async def _converse(session: dict, emit: Emit, texts: list[str]) -> None:
         session["messages"].append({"role": "user", "content": results + note_blocks})
         storage.save(session)
         if brief:
+            session["pending_ask"] = None
             launch_build(session, brief)
             emit({"type": "build_started"})
             return
+        if session.get("pending_ask"):
+            return  # le tour s'arrête : l'utilisateur doit répondre
 
 
 async def discovery_turn(session: dict, user_text: str, emit: Emit) -> None:
     # Copie complète : le message peut s'ajouter à un message existant (réouverture).
     messages_before = copy.deepcopy(session["messages"])
+    ask_before = session.get("pending_ask")
     n_log = len(session["chat_log"])
     try:
+        session["pending_ask"] = None
         add_user_message(session["messages"], user_text)
         session["chat_log"].append({"role": "user", "text": user_text})
         if session["title"] == "Nouveau projet":
@@ -236,6 +304,7 @@ async def discovery_turn(session: dict, user_text: str, emit: Emit) -> None:
         storage.save(session)
     except Exception as exc:
         session["messages"] = messages_before
+        session["pending_ask"] = ask_before
         del session["chat_log"][n_log:]
         storage.save(session)
         log(

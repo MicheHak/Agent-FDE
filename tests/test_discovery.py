@@ -58,7 +58,7 @@ async def test_simple_reply(session):
     assert session["prompt_versions"]["discovery"] == prompts.version("discovery-system")
     assert storage.load(session["id"])["chat_log"] == session["chat_log"]
     call = client.calls[0]
-    assert [t["name"] for t in call["tools"]] == ["set_level", "start_build"]
+    assert [t["name"] for t in call["tools"]] == ["set_level", "start_build", "ask_user"]
     assert call["messages"][-1]["content"][-1]["cache_control"] == {"type": "ephemeral"}
     assert session["messages"][0]["content"] == "Un\nagent"
 

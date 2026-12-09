@@ -68,6 +68,7 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
 
 ## Écarts aux specs
 
+- Évolution F1 (hors specs gelées) : nouvel outil `ask_user` (`resources/tools-ask.json`, ajouté aux outils de découverte à l'appel), nouvel événement SSE `ask` (`resources/sse-ask.schema.json`), champs `pending_ask` en session et `ask` dans la vue ; les fichiers synchronisés depuis `specs/` et les identifiants existants sont inchangés.
 - Étape 12, X5 : l'image `minlag/mermaid-cli` n'est pas autorisée sur cette machine ; les diagrammes sont rendus par `frontend/vendor/mermaid.min.js` (la bibliothèque de l'interface) dans Chrome, sans réseau.
 - Étape 10 : `scripts/smoke_real.py`, prévu « jetable, non livré », est versionné avec son test (`tests/test_smoke_real.py`) pour que les contrôles soient relisibles et rejouables ; il n'entre pas dans l'image Docker.
 - Étape 8 : `playwright install --with-deps chromium` non exécuté jusqu'au bout (le node de Playwright demande `libatomic`, et son hôte de téléchargement n'est pas autorisé). Les tests e2e utilisent le node et le Google Chrome du système en repli.
