@@ -27,6 +27,7 @@
 | F2 | Front des questions structurées | [x] | 2026-12-09 | `evolution-02` |
 | F3 | Prompt et essai réel | [x] | 2026-12-09 | `evolution-03` |
 | F4 | Documentation 1.1.0 | [x] | 2026-12-09 | `evolution-04` |
+| F5 | Ligne d'avancement serveur, bornes du slider, évals de confirmation | [x] | 2026-12-09 | `evolution-05` |
 
 La colonne « Commit » donne le préfixe du message de commit de l'étape.
 
@@ -105,6 +106,7 @@ Python 3.12.3 · Docker 29.1.3 · Docker Compose 2.40.3 · git 2.43.0 · `make` 
   - `production` : X1 en échec. La construction a été coupée par une erreur réseau (`APIConnectionError`, flux interrompu) après 6 fichiers ; X3 à X5 non joués. Ce n'est pas un défaut constaté du modèle.
   - Juge (seuil 3,5) : `proportionnalite` à 3 sur `poc` et `equipe`. La seconde moyenne (`proportionnalite` 3, `actionnabilite` 3) inclut le dossier `production` incomplet.
   - Exécution complète coupée avec le tour de travail pendant `equipe`, puis 1 reprise (`equipe`, `production`). 2e reprise non lancée : environ 787 000 tokens restaient, moins que le coût d'une construction `production`.
+- Évolution 05 (F5) : évals d'entretien de confirmation en ÉCHEC partiel, plafond de 1 M tokens atteint après 4 personas sur 6 ; `experience` 3,4 < 4,0 (détail dans « Réglages des prompts »). Pour lever : régler le prompt (tours vides, compteur) puis rejouer avec un plafond plus élevé, à décider par l'humain. `tests/e2e/test_ui.py::test_delete_asks_confirmation` échoue déjà avant F5.
 - Étape 13 : accès à `docker.sock` rétabli le 2026-12-08 ; `docker compose build` réussit.
 
 ## Réglages des prompts
@@ -142,6 +144,14 @@ Les rapports (`evals/reports/`) ne sont pas versionnés ; seul le rapport de con
 - Reprise ciblée unique (P2, P3, P5 ; `20261209-102827`, 620 601 tokens après ajout « rien après l'appel ») : ÉCHEC. D9 78 %, D1 67 % (P2 classé `production` au lieu de `equipe`), notes du juge de 4,0 à 4,7. Part via `ask_user` : 79 %, 53 %, 67 % (en moyenne 10 sur 15).
 
 **Reste** (non corrigé, plus de reprise autorisée) : D9 sous le seuil, des messages du FDE ne finissent pas par la ligne d'avancement (cause probable : texte après ou sans texte autour de `ask_user`) ; D1 sur P2 à confirmer (variabilité du niveau). P6 non rejoué. À reprendre par l'humain.
+
+### 2026-12-09 — évals de confirmation (évolution 05, aucun prompt modifié)
+
+Le serveur ajoute lui-même la ligne d'avancement (`*Découverte · niveau X · thèmes couverts N/10*`, ou `niveau à déterminer`) quand un message se termine par `ask_user` sans elle. N est estimé par le nombre de réponses de l'utilisateur, plafonné à 10 (la session ne suit pas les thèmes).
+
+**Mesure** : une exécution complète (`20261209-105316`, 1 000 472 tokens, aucune reprise) : **plafond de 1 000 000 atteint après 4 personas sur 6** (P5, P6 non jouées), rapport partiel, verdict ÉCHEC de ce fait. Sur les 4 personas jouées : D1 à D7 100 %, D8 100 % (seuil 90), **D9 100 %** (seuil 95, contre 74-78 % avant), D4 80 % (seuil 80). Juge : pertinence 4,2, profondeur 4,2, challenge 4,2, fidélité 4,0, expérience 3,4 (seuil 4,0). Part des questions via `ask_user` : 45 %, 50 %, 26 %, 45 %.
+
+**Reste** : `experience` 3,4 < 4,0. Le juge relève des tours vides (seulement la ligne d'avancement) et un compteur de thèmes incohérent ; sa suggestion (accuser réception, ne pas laisser de tour vide, dénominateur fixe) n'est pas appliquée (plus de modification de prompt autorisée ici). P2 classé `production` au lieu de `equipe` d'après le juge, alors que D1 passe.
 
 ### 2026-12-08 — `build-system.md` (étape 12)
 
