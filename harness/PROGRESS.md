@@ -40,3 +40,4 @@
 - **[F4]** Documentation 1.1.0 : README (questions à choix + capture), CHANGELOG, tableau des évolutions racine. Tests 98,6 % couverture, e2e verts, compose app healthy.
 - F4 retouches d'examen : __version__ passée à 1.1.0 (health, OpenAPI, generator_version) ; tests mis à jour, suite verte.
 - **[F5]** Ligne d'avancement serveur (+2 tests), bornes du slider (e2e, capture) ; évals réelles : D9 100 %, plafond 1 M atteint à 4/6 personas, `experience` 3,4 : ÉCHEC documenté. Suite verte, ruff propre.
+- **[F6]** Évals de confirmation : ÉCHEC (D5 83 %, D8 84 %, experience 3,6 ; P5 sans retour du juge), 1,06 M tok, 13 min. Rapport copié dans docs/evals, Blocages à jour.
