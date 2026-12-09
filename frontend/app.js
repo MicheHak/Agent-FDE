@@ -376,7 +376,8 @@ function renderAll() {
 // --- markdown ---
 
 function md(text, breaks = false) {
-  return DOMPurify.sanitize(marked.parse(text, { breaks }));
+  if (breaks) text = text.replace(/\n/g, "  \n"); // saut de ligne visible
+  return DOMPurify.sanitize(marked.parse(text));
 }
 
 let mermaidCount = 0;
