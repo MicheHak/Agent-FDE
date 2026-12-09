@@ -5,6 +5,13 @@
 ### Ajouté
 
 - Indicateur de progression de la construction : champ `progress` dans la vue de session, bandeau animé (temps écoulé, étape N / max, fichiers écrits, barre estimée), état final « Dossier prêt » / « Erreur » avec reprise, alerte après 5 min sans activité ou connexion perdue.
+- Estimation de progression par niveau : nombre de fichiers attendus moyen (POC 25, Équipe 50, Production 70), jamais inférieur aux fichiers obligatoires du blueprint ; « estimation dépassée » au-delà de 95 %.
+- Validateur : règles V14 (compose `equipe`/`production` durci : `cap_drop: [ALL]`, `no-new-privileges`, `read_only: true`), V15 (événements du runbook présents dans le code), V16 (pas de `Bash(cat:*)`, `curl`, `wget`, `node`, `npm`, `npx`, `WebFetch`, `WebSearch` autorisés sans justification).
+- Prompt de construction : section « Durcissement du dossier généré ».
+
+### Corrigé
+
+- V16 ne signale plus les outils cités dans une liste d'outils interdits sur plusieurs lignes.
 
 ## 1.1.0 — 2026-12-09
 

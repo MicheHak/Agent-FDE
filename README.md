@@ -1,12 +1,16 @@
 # Agent FDE
 
+> **État : en développement.** Version 1.1.0 plus des évolutions non publiées (voir [CHANGELOG.md](CHANGELOG.md)). Testée en local avec l'API réelle, pas encore déployée sur un VPS avec un nom de domaine.
+
 ## Présentation
 
 Agent FDE (Forward Deployed Engineer) est une application web auto-hébergée. Elle mène un entretien de découverte sur l'agent IA dont vous avez besoin, puis génère son dossier de projet complet, à télécharger en `.zip`.
 
 - Trois niveaux de dossier : **POC**, **Équipe**, **Production**.
 - Entretien en streaming, récapitulatif validé par vous avant toute construction.
-- Construction suivie en direct, dossier contrôlé par un validateur, modifiable ensuite.
+- Questions à choix pendant l'entretien (boutons, cases, curseur, oui/non, « Autre… ») pour écrire le moins possible.
+- Construction suivie en direct : bandeau de progression (temps écoulé, étape, fichiers écrits, pourcentage estimé selon le niveau), alerte en cas d'inactivité ou de connexion perdue.
+- Dossier contrôlé par un validateur (règles V1 à V16 : structure, sécurité du compose, permissions de l'agent généré), modifiable ensuite.
 - FastAPI (un seul worker Uvicorn), front sans étape de build, Docker et Caddy, modèles Anthropic.
 
 ## Captures d'écran
@@ -30,7 +34,7 @@ Prérequis : un VPS Linux (Debian 12 ou Ubuntu 24.04 ; 2 vCPU, 2 Go de RAM, 20 G
 curl -fsSL https://get.docker.com | sh
 
 # 2. Récupérer le projet
-git clone <dépôt> fde-agent && cd fde-agent
+git clone https://github.com/MicheHak/agent-fde.git fde-agent && cd fde-agent
 
 # 3. Configurer : ANTHROPIC_API_KEY, ACCESS_PASSWORD, DOMAIN
 cp .env.example .env && nano .env
@@ -82,7 +86,7 @@ Le coût estimé ne s'affiche que si les quatre tarifs sont renseignés.
 3. Répondre aux questions. Quand les réponses sont prévisibles (niveau, fréquence, volume, oui/non…), le FDE propose des questions à choix sous son message : boutons (choix unique), cases à cocher (choix multiple), curseur avec valeur et unité, ou oui/non, avec toujours « Autre… » pour répondre librement. Le niveau retenu s'affiche avec sa justification.
 
    ![Questions à choix](docs/captures/questions.png)
-4. Relire le récapitulatif, le corriger si besoin, puis le valider : la construction démarre. Fermer l'onglet ne l'interrompt pas.
+4. Relire le récapitulatif, le corriger si besoin, puis le valider : la construction démarre. Un bandeau sous la conversation montre l'avancement. Le pourcentage est une estimation fondée sur le nombre moyen de fichiers par niveau (POC 25, Équipe 50, Production 70) ; au-delà de 95 %, il affiche « estimation dépassée » jusqu'à la fin. Fermer l'onglet n'interrompt pas la construction.
 5. Consulter les fichiers (aperçu au clic), puis « Télécharger le dossier (.zip) ».
 
 Une fois le dossier prêt, un message relance la construction pour une modification ponctuelle. Si le besoin a changé, utiliser « Reprendre l'entretien ». Après une erreur, « Reprendre la construction » repart du dernier état sauvegardé.
@@ -142,6 +146,8 @@ Le coût d'une construction est borné par `MAX_BUILD_TOKENS_TOTAL` et `MAX_BUIL
 - L'estimation de coût est simplifiée : un seul jeu de tarifs, appliqué à tous les modèles.
 - La limite de 5 tentatives par minute ne porte que sur la connexion, pas sur les autres routes.
 - Non vérifié à ce jour : le déploiement sur un VPS avec un nom de domaine (HTTPS) (voir [PROGRESS.md](PROGRESS.md)).
+- Dernière évaluation d'entretien (questions à choix) en échec sur l'expérience utilisateur : tours sans texte autour des questions à choix, à corriger dans le prompt de découverte.
+- Règles V14 à V16 du validateur et estimation de progression : couvertes par les tests, pas encore mesurées sur une construction réelle.
 
 ## Développement
 
