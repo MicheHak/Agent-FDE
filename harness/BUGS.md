@@ -78,3 +78,36 @@
 - [ ] **Tokens d'un appel coupé non comptés** (evals/run_dossier_evals.py, `counted`) : l'usage n'est lu qu'à la fin du flux ; le plafond sous-estime la facture après une coupure réseau.
 - [ ] **PROGRESS.md racine, Définition de fini** : l'introduction, la ligne US et la ligne « Cache de prompt » disent encore « clé manquante », alors que les étapes 10 et 11 ont tourné (cache constaté : 5 884). À réactualiser.
 - [F5] e2e test_ui.py::test_delete_asks_confirmation échoue déjà avant F5 (Playwright, hors tâche).
+
+- [ ] **Inconclusive review of F8b** (turn 3, review cap): 3 review(s), fixes 2→2→1.
+      Last report, to be settled by hand — fix it, or decide that these
+      are not real fixes:
+      J'ai examiné les commits `775a5f3`, `724aabe` et `fb712d3` (tâche F8b) sans rien modifier. J'ai rejoué la suite telle quelle : pytest hors e2e passe et ruff ne signale rien.
+      
+      **Les deux retouches de l'examen précédent sont corrigées :**
+      - **Option `--allowedTools`.** `_ALLOW_KEY` reconnaît maintenant `--allowed-?tools\b\s*=?`. Le test vérifie trois formes signalées (`--allowedTools "Bash(cat:*)"`, `--allowed-tools Bash(curl:*)`, `--allowedTools=WebFetch`) et deux formes d'interdits qui ne le sont pas.
+      - **Code mort.** `_DENY_MARK` a disparu, et une recherche dans `backend` et `tests` ne le trouve plus.
+      
+      **Le reste de la tâche tient :**
+      - Les interdits multi-lignes ne sont pas signalés, en Python, en .env et en YAML.
+      - Une liste d'autorisés multi-lignes contenant `Bash(cat:*)` est signalée à la bonne ligne.
+      - La mention « signalé » est respectée.
+      - npm, pnpm et yarn sont traités comme npx et node.
+      - Les tests ajoutés échoueraient avec l'ancien code, donc ils prouvent quelque chose.
+      
+      **Un problème reste : un nouveau faux positif, de la même famille que celui que la tâche corrige.** Je l'ai constaté en appelant `_v16_risky_tools` en mémoire, sans écrire de fichier.
+      
+      Une ligne terminée par un antislash garde la ligne suivante dans la même liste. Les clés ne sont donc plus relues sur cette ligne. Or, dans un script shell, c'est la forme normale d'une commande `claude` sur plusieurs lignes :
+      ```
+      claude -p --allowedTools "Read" \
+        --disallowedTools "Bash(curl:*) WebFetch"
+      ```
+      Ce script renvoie « run.sh ligne 2 : outil autorisé à risque (Bash(curl:*)) ». Un agent de construction qui obéit retirerait curl des interdits, ce qui est exactement le danger que la tâche devait supprimer.
+      
+      Le même mécanisme signale aussi `WebFetch` dans `--disallowedTools "WebFetch"` à la troisième ligne d'une commande commencée par `claude -p \` puis `--allowedTools "Read Bash(cat:*)" \`.
+      
+      Le cas Python équivalent (`allowed_tools=[...]` puis `disallowed_tools=[...]` dans un appel sur plusieurs lignes) ne signale rien à tort.
+      
+      AUDIT_VERDICT: RETOUCHES 1
+      1. backend/app/blueprints.py:433-436 (`_v16_risky_tools`, branche `if kind:`) — quand une liste ne continue que par un antislash final (profondeur 0, hors YAML), la ligne suivante reste dans la liste précédente sans relire les clés : `claude -p --allowedTools "Read" \` suivi de `  --disallowedTools "Bash(curl:*) WebFetch"` signale à tort `Bash(curl:*)` comme outil autorisé, ce qui pousse à retirer curl des interdits — sur une ligne de continuation par antislash à profondeur 0, relire d'abord `_DENY_KEY` / `_ALLOW_KEY` et basculer sur la nouvelle clé si elle est présente (ou fermer la liste en cas de doute). Ajouter au test ces deux lignes de script shell → aucun signalement, et `claude -p \` / `--allowedTools "Bash(cat:*)" \` / `--disallowedTools "WebFetch"` → seule la ligne 2 est signalée.
+
