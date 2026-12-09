@@ -398,14 +398,14 @@ def _v15_runbook_events(files: Files, level: str) -> list[str]:
     ]
 
 
-_DENY_MARK = re.compile(r"disallow|deny|denied|block|forbid", re.IGNORECASE)
-
-
 def _indent(line: str) -> int:
     return len(line) - len(line.lstrip())
 
 
-_ALLOW_KEY = re.compile(r"(?<![A-Za-z])(?:allow\w*|tools)[\"']?\s*[=:]", re.IGNORECASE)
+_ALLOW_KEY = re.compile(
+    r"(?<![A-Za-z])(?:allow\w*[\"']?\s*[=:]|tools[\"']?\s*[=:]|--allowed-?tools\b\s*=?)",
+    re.IGNORECASE,
+)
 _DENY_KEY = re.compile(r"(?:disallow|deny|denied|block|forbid)\w*[\"']?\s*[=:]?", re.IGNORECASE)
 
 

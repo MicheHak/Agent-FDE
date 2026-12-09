@@ -339,6 +339,13 @@ def test_v16_multiline_deny_lists(equipe):
     # Assertions et commentaires hors liste d'autorisés : rien à signaler.
     put(equipe, "app/sub.py", 'assert "WebFetch" not in options.allowed_tools\n# WebFetch exclu\n')
     assert errors(equipe, "equipe") == []
+    # Options de ligne de commande (script shell).
+    for opt in ('--allowedTools "Bash(cat:*)"', "--allowed-tools Bash(curl:*)", "--allowedTools=WebFetch"):
+        put(equipe, "app/run.sh", f"claude -p {opt}\n")
+        assert [e.split(" : ")[0] for e in errors(equipe, "equipe")] == ["app/run.sh ligne 1"], opt
+    for opt in ('--disallowedTools "Bash(curl:*)"', "--disallowed-tools Bash(curl:*)"):
+        put(equipe, "app/run.sh", f"claude -p {opt}\n")
+        assert errors(equipe, "equipe") == [], opt
 
 
 def test_finalize_refuses_soft_compose_then_accepts():
