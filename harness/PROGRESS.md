@@ -43,3 +43,4 @@
 - **[F6]** Évals de confirmation : ÉCHEC (D5 83 %, D8 84 %, experience 3,6 ; P5 sans retour du juge), 1,06 M tok, 13 min. Rapport copié dans docs/evals, Blocages à jour.
 - **[F7]** Indicateur de progression : `progress` dans la vue (tour, fichiers, activité), bandeau animé, alerte 5 min/flux perdu, état final ; +2 unitaires, +1 API, +3 e2e, captures. Suite verte, e2e verts, ruff propre.
 - F7 retouches d'examen : flux SSE build/events (+front, reconnexion), progression remise à zéro au passage en building ; +2 API, +1 e2e. Suite verte.
+- F8 (evolution 08) : règles V14–V16 du validateur + section de durcissement dans build-system.md ; suite verte, aucun appel réel.

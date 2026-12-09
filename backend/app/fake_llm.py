@@ -148,6 +148,7 @@ _FIXED = {
     ".env.example": "ANTHROPIC_API_KEY=CHANGE_ME\nANTHROPIC_MODEL=claude-sonnet-5-5\n",
     "docker-compose.yml": (
         "services:\n  app:\n    build: .\n    env_file: .env\n    restart: unless-stopped\n"
+        "    read_only: true\n    cap_drop: [ALL]\n    security_opt: [no-new-privileges:true]\n"
     ),
     ".github/workflows/ci.yml": (
         "name: ci\non: [push]\njobs:\n  test:\n    runs-on: ubuntu-latest\n"

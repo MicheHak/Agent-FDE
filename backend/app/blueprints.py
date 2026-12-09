@@ -328,6 +328,89 @@ def _v13_mermaid(files: Files, level: str) -> list[str]:
     ]
 
 
+_HARDENED_LEVELS = ("equipe", "production")
+RUNBOOK = "docs/08-runbook.md"
+_INLINE_CODE = re.compile(r"`([^`\n]+)`")
+_SNAKE_EVENT = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)+")
+_DOTTED_EVENT = re.compile(r"[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+")
+_FILE_SUFFIXES = {
+    "py", "md", "json", "jsonl", "yml", "yaml", "log", "env", "txt", "sh", "db", "sqlite",
+    "toml", "cfg", "ini", "html", "js", "css", "lock", "example", "conf", "csv", "sql",
+}
+_RISKY_TOOLS = re.compile(
+    r"Bash\(cat:\*\)|Bash\((?:curl|wget|nc|ssh|npx?|node):\*\)|\bWebFetch\b|\bWebSearch\b"
+)
+
+
+def _hardening_gaps(service: object) -> list[str]:
+    if not isinstance(service, dict):
+        return []
+    gaps = []
+    if "ALL" not in [str(c).upper() for c in service.get("cap_drop") or []]:
+        gaps.append("cap_drop: [ALL]")
+    options = [str(o).replace(" ", "") for o in service.get("security_opt") or []]
+    accepted = ("no-new-privileges:true", "no-new-privileges=true", "no-new-privileges")
+    if not any(o in accepted for o in options):
+        gaps.append("security_opt: [no-new-privileges:true]")
+    if service.get("read_only") is not True:
+        gaps.append("read_only: true")
+    return gaps
+
+
+def _v14_compose_hardened(files: Files, level: str) -> list[str]:
+    text = files.get(COMPOSE)
+    if level not in _HARDENED_LEVELS or text is None:
+        return []
+    try:
+        data = yaml.safe_load(text)
+    except (yaml.YAMLError, ValueError, RecursionError):
+        return []
+    services = data.get("services") if isinstance(data, dict) else None
+    if not isinstance(services, dict):
+        return []
+    return [
+        f"{COMPOSE}, service {name} : durcissement manquant ({gap}) pour le niveau {level}"
+        for name, service in services.items()
+        for gap in _hardening_gaps(service)
+    ]
+
+
+def _event_candidates(runbook: str) -> list[str]:
+    found = []
+    for token in (t.strip() for t in _INLINE_CODE.findall(runbook)):
+        if _SNAKE_EVENT.fullmatch(token):
+            found.append(token)
+        elif _DOTTED_EVENT.fullmatch(token) and token.rsplit(".", 1)[-1] not in _FILE_SUFFIXES:
+            found.append(token)
+    return list(dict.fromkeys(found))
+
+
+def _v15_runbook_events(files: Files, level: str) -> list[str]:
+    runbook = files.get(RUNBOOK)
+    code = "\n".join(t for p, t in _readable(files, ".py") if p.startswith("app/"))
+    if runbook is None or not code:
+        return []
+    return [
+        f"{RUNBOOK} cite l'événement `{event}` qui n'existe dans aucun fichier de app/ : "
+        "aligne le runbook sur le code (ou ajoute l'événement au code)"
+        for event in _event_candidates(runbook)
+        if event not in code
+    ]
+
+
+def _v16_risky_tools(files: Files, level: str) -> list[str]:
+    errors = []
+    for path, text in _readable(files):
+        for number, line in enumerate(text.split("\n"), start=1):
+            match = _RISKY_TOOLS.search(line)
+            if match and "signalé" not in line and "signale" not in line:
+                errors.append(
+                    f"{path} ligne {number} : outil autorisé à risque ({match.group(0)}) : "
+                    "retire-le de la liste d'un sous-agent, ou signale-le sur la même ligne (« signalé »)"
+                )
+    return errors
+
+
 _RULES = (
     _v1_required,
     _v2_process,
@@ -342,6 +425,9 @@ _RULES = (
     _v11_complete_code,
     _v12_readme,
     _v13_mermaid,
+    _v14_compose_hardened,
+    _v15_runbook_events,
+    _v16_risky_tools,
 )
 
 

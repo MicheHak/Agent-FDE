@@ -53,7 +53,6 @@ HOST_KEYS = (
     "pid",
     "ipc",
     "userns_mode",
-    "security_opt",
     "volumes_from",
     "extends",
 )
@@ -126,6 +125,9 @@ def _host_access(compose: dict) -> list[str]:
     for name, service in compose["services"].items():
         service = service or {}
         found += [f"{name}.{key}" for key in HOST_KEYS if key in service]
+        # `no-new-privileges` durcit le conteneur (règle V14) : seul il est toléré.
+        if any(not str(o).startswith("no-new-privileges") for o in service.get("security_opt") or []):
+            found.append(f"{name}.security_opt")
         for volume in service.get("volumes") or []:
             source = volume.get("source", "") if isinstance(volume, dict) else volume.split(":")[0]
             if _outside(source):

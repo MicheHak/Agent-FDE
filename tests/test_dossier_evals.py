@@ -245,3 +245,10 @@ def test_main_writes_the_tokens_file_as_it_consumes(tmp_path, docker, monkeypatc
 @pytest.mark.e2e
 def test_render_diagrams_rejects_a_broken_one():
     assert evals.render_diagrams(["flowchart LR\n  A --> B", "flowchart LR\n  A -->"]) == [True, False]
+
+
+def test_host_access_tolerates_only_no_new_privileges():
+    ok = {"services": {"app": {"security_opt": ["no-new-privileges:true"]}}}
+    bad = {"services": {"app": {"security_opt": ["seccomp=unconfined"]}}}
+    assert evals._host_access(ok) == []
+    assert evals._host_access(bad) == ["app.security_opt"]

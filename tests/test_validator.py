@@ -241,3 +241,72 @@ def test_finalize_truncates_error_list():
     session["level"] = "production"
     lines = tools.execute(session, "finalize", {})[0].split("\n")
     assert len(lines) == 32 and lines[-1] == "… et 11 autres"
+
+
+# --- V14 à V16 : durcissement du dossier généré ---
+
+SOFT_COMPOSE = "services:\n  app:\n    build: .\n    restart: unless-stopped\n"
+HARD_COMPOSE = (
+    "services:\n  app:\n    build: .\n    read_only: true\n    cap_drop: [ALL]\n"
+    "    security_opt:\n      - no-new-privileges:true\n"
+)
+
+
+@pytest.fixture
+def equipe(tmp_path):
+    folder = tmp_path / "equipe"
+    write_dossier(folder, "equipe")
+    return folder
+
+
+def test_v14_compose_hardened(equipe):
+    put(equipe, "docker-compose.yml", SOFT_COMPOSE)
+    assert errors(equipe, "equipe") == [
+        "docker-compose.yml, service app : durcissement manquant (cap_drop: [ALL]) pour le niveau equipe",
+        "docker-compose.yml, service app : durcissement manquant "
+        "(security_opt: [no-new-privileges:true]) pour le niveau equipe",
+        "docker-compose.yml, service app : durcissement manquant (read_only: true) pour le niveau equipe",
+    ]
+    put(equipe, "docker-compose.yml", HARD_COMPOSE)
+    assert errors(equipe, "equipe") == []
+
+
+def test_v14_not_required_for_poc(dossier):
+    put(dossier, "docker-compose.yml", SOFT_COMPOSE)
+    assert errors(dossier) == []
+
+
+def test_v15_runbook_events(equipe):
+    put(equipe, "app/agent.py", 'log.info("run_started")\n')
+    runbook = "# Runbook\n\nCherche `run_started`, `run_failed`, `app.log`, `MY_VAR`.\n"
+    put(equipe, "docs/08-runbook.md", runbook)
+    assert errors(equipe, "equipe") == [
+        "docs/08-runbook.md cite l'événement `run_failed` qui n'existe dans aucun fichier de app/ : "
+        "aligne le runbook sur le code (ou ajoute l'événement au code)"
+    ]
+    put(equipe, "app/agent.py", 'log.info("run_started")\nlog.error("run_failed")\n')
+    assert errors(equipe, "equipe") == []
+
+
+def test_v16_risky_tools(equipe):
+    put(equipe, "app/sub.py", 'ALLOWED = ["Read", "Bash(cat:*)", "WebFetch"]\n')
+    got = errors(equipe, "equipe")
+    assert [e.split(" : ")[0] for e in got] == ["app/sub.py ligne 1"]
+    assert "Bash(cat:*)" in got[0]
+    put(equipe, "app/sub.py", 'ALLOWED = ["Read"]\n')
+    assert errors(equipe, "equipe") == []
+    put(equipe, "app/sub.py", 'ALLOWED = ["WebFetch"]  # signalé : hôtes filtrés\n')
+    assert errors(equipe, "equipe") == []
+
+
+def test_finalize_refuses_soft_compose_then_accepts():
+    session = storage.new_session()
+    session["level"] = "equipe"
+    for path, content in demo_dossier_files("equipe").items():
+        if path == "docker-compose.yml":
+            content = SOFT_COMPOSE
+        tools.execute(session, "write_file", {"path": path, "content": content})
+    text, is_error, done = tools.execute(session, "finalize", {})
+    assert is_error and not done and "read_only: true" in text
+    tools.execute(session, "write_file", {"path": "docker-compose.yml", "content": HARD_COMPOSE})
+    assert tools.execute(session, "finalize", {}) == ("Dossier validé.", False, True)

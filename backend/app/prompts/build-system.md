@@ -40,6 +40,15 @@ Tu peux écrire plusieurs fichiers dans une même réponse. Garde tes commentair
 - **Observabilité** (`app/observability.py`) : par exécution, latence, tokens d'entrée et de sortie, coût estimé (tarifs configurables par variables d'environnement), nombre d'appels d'outils, erreurs ; endpoint `/metrics` au format Prometheus ; intégration optionnelle Langfuse ou OpenTelemetry activée par variables d'environnement, désactivée par défaut.
 - **Évaluations** (`evals/`) : `dataset.jsonl` construit à partir des `cas_exemples` du brief, complété par des cas limites et des cas adverses (au moins 10 cas en poc, 20 en equipe, 30 en production) ; chaque ligne contient `id`, `input`, `expected_behavior`, `checks` (vérifications déterministes), `tags`. `run_evals.py` exécute l'agent sur chaque cas, applique les vérifications déterministes puis un juge LLM avec une grille notée de 1 à 5, écrit un rapport Markdown et JSON dans `evals/reports/`, et sort avec un code d'erreur si le taux de réussite est sous `EVAL_PASS_THRESHOLD`. Commande : `make eval`.
 
+## Durcissement du dossier généré (règles générales)
+
+- **Isolement réel des secrets** : aucun sous-agent ni commande lancée par l'agent généré ne doit pouvoir lire les secrets du serveur. Utilise un autre UID ou un conteneur séparé ; pas d'outil de lecture arbitraire (jamais `Bash(cat:*)`), pas de réseau non filtré (`curl`, `wget`, `node`, `npm`, `npx`, `WebFetch` sans liste blanche d'hôtes).
+- **Chemins protégés vérifiés dans le code** (garde-fou qui rejette l'opération), pas seulement demandés dans un prompt. Les fichiers de CI et de tests ne sont pas modifiables par l'agent.
+- **Reprise idempotente** : reprendre un ticket ou une tâche réutilise la branche et la PR existantes, ne les recrée pas.
+- **Verrous** sur toute ressource partagée (opérations git, fichiers, base) quand des exécutions peuvent se chevaucher.
+- **Compose durci** pour `equipe` et `production` : pour chaque service, `cap_drop: [ALL]`, `security_opt: [no-new-privileges:true]`, `read_only: true` (écriture seulement sur volumes et `tmpfs`).
+- **Documentation alignée sur le code** : chaque événement de log cité en code inline dans `docs/08-runbook.md` existe tel quel comme chaîne dans `app/` ; valeurs d'API, noms et variables du README identiques au code.
+
 ## Plan du dossier
 
 Le plan du niveau du projet suit. Tous les fichiers listés sont obligatoires. Tu peux en ajouter si le projet le demande. Le fichier `docs/brief-valide.json` existe déjà : ne le modifie pas.

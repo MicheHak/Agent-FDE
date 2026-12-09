@@ -297,3 +297,18 @@ async def test_progress_state_error_when_turns_exhausted(monkeypatch):
     _, session = await run(full_script())
     assert build.progress_view(session)["state"] == "error"
     assert build.progress_view(storage.new_session()) is None
+
+
+async def test_fake_client_fixes_unhardened_compose():
+    session = new_building_session()
+    session["level"] = "equipe"
+    storage.save(session)
+    files = {p: c for p, c in demo_dossier_files("equipe").items() if p != tools.SERVER_MANAGED}
+    soft = dict(files, **{"docker-compose.yml": "services:\n  app:\n    build: .\n"})
+    first = [tool("write_file", {"path": p, "content": c}) for p, c in soft.items()]
+    fix = tool("write_file", {"path": "docker-compose.yml", "content": files["docker-compose.yml"]})
+    _, s = await run([msg(*first, finalize()), msg(fix, finalize())], session)
+    blocks = s["build_messages"][2]["content"]
+    result = next(b for b in blocks if b["type"] == "tool_result" and b["is_error"])
+    assert "durcissement manquant" in result["content"]
+    assert s["phase"] == "done"
