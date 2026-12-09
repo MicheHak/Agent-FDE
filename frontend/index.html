@@ -29,6 +29,17 @@
       <div class="chat" id="chat">
         <div class="chat-inner" id="chat-inner"></div>
       </div>
+      <div class="progress" id="build-progress" role="status" hidden>
+        <div class="progress-head">
+          <span class="spinner" id="progress-spinner" aria-hidden="true"></span>
+          <strong id="progress-title"></strong>
+          <span class="muted" id="progress-time"></span>
+        </div>
+        <div class="progress-bar" id="progress-bar-wrap"><div id="progress-bar"></div></div>
+        <p class="muted" id="progress-detail"></p>
+        <div class="alert" id="progress-alert" hidden></div>
+        <button class="btn btn-primary" id="btn-progress-resume" hidden>Reprendre la construction</button>
+      </div>
       <div class="composer">
         <div class="composer-inner">
           <textarea id="input" rows="1" aria-label="Message" disabled></textarea>

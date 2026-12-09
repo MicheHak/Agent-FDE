@@ -181,6 +181,7 @@ def view(session: dict) -> dict:
         **{key: session[key] for key in keys},
         "chat": session["chat_log"],
         "ask": session.get("pending_ask"),
+        "progress": build.progress_view(session),
         "cost_usd": llm.cost_usd(session["usage"]),
         "error": session["error"],
         "updated_at": session["updated_at"],

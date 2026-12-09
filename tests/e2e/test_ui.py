@@ -447,3 +447,93 @@ def test_ask_usable_on_mobile(browser, tmp_path):
         assert box["x"] >= 0 and box["x"] + box["width"] <= 390
         capture(page, "questions-mobile")
         page.close()
+
+
+def _building_view(client_session: dict, **progress) -> dict:
+    base = {
+        "state": "running", "turn": 3, "max_turns": 90, "files_written": 4, "files_expected": 10,
+        "last_file": "docs/process.md", "started_at": 0, "last_activity_at": 0,
+        "elapsed_seconds": 125, "idle_seconds": 5,
+    }
+    return {**client_session, "phase": "building", "progress": {**base, **progress}}
+
+
+def test_progress_banner_running_stalled_and_reload(browser, tmp_path):
+    import json as jsonlib
+
+    with server(tmp_path) as url:
+        page = new_page(browser, url, 1400, 900)
+        stored = page.evaluate("fetch('/api/sessions', {method: 'POST'}).then(r => r.json())")
+        session_id = stored["id"]
+        page.goto(f"{url}/#/s/{session_id}")
+        mode = {"idle": 5, "state": "running", "written": 4}
+
+        def fake(route):
+            view = _building_view(
+                stored, idle_seconds=mode["idle"], state=mode["state"], files_written=mode["written"]
+            )
+            if mode["state"] == "error":
+                view["phase"] = "error"
+            route.fulfill(status=200, content_type="application/json", body=jsonlib.dumps(view))
+
+        page.route(f"**/api/sessions/{session_id}", fake)
+        page.reload()
+        banner = page.locator("#build-progress")
+        expect(banner).to_be_visible()
+        expect(page.locator("#progress-title")).to_have_text("Construction en cours…")
+        expect(page.locator("#progress-detail")).to_contain_text("étape 3 / 90")
+        expect(page.locator("#progress-detail")).to_contain_text("docs/process.md")
+        expect(page.locator("#progress-detail")).to_contain_text("estimation 40 %")
+        expect(page.locator("#progress-time")).to_contain_text("2 min")
+        expect(page.locator("#progress-alert")).to_be_hidden()
+        capture(page, "progression")
+        mode["idle"] = 400
+        expect(page.locator("#progress-alert")).to_contain_text("Aucune activité depuis", timeout=8_000)
+        mode["written"] = 10
+        expect(page.locator("#progress-detail")).to_contain_text("estimation 95 %", timeout=8_000)
+        mode["state"] = "error"
+        expect(page.locator("#progress-title")).to_have_text("Erreur", timeout=8_000)
+        expect(page.locator("#btn-progress-resume")).to_be_visible()
+        page.close()
+
+
+def test_progress_banner_flux_lost_and_mobile(browser, tmp_path):
+    import json as jsonlib
+
+    with server(tmp_path) as url:
+        page = new_page(browser, url, 390, 800)
+        stored = page.evaluate("fetch('/api/sessions', {method: 'POST'}).then(r => r.json())")
+        session_id = stored["id"]
+        page.goto(f"{url}/#/s/{session_id}")
+        down = {"on": False}
+
+        def fake(route):
+            if down["on"]:
+                route.abort()
+            else:
+                route.fulfill(
+                    status=200, content_type="application/json", body=jsonlib.dumps(_building_view(stored))
+                )
+
+        page.route(f"**/api/sessions/{session_id}", fake)
+        page.reload()
+        expect(page.locator("#build-progress")).to_be_visible()
+        down["on"] = True
+        expect(page.locator("#progress-alert")).to_contain_text("reconnexion", timeout=10_000)
+        down["on"] = False
+        expect(page.locator("#progress-alert")).to_be_hidden(timeout=10_000)
+        capture(page, "progression-mobile")
+        page.close()
+
+
+def test_progress_banner_real_build_ends_ready(browser, tmp_path):
+    with server(tmp_path) as url:
+        page = new_page(browser, url)
+        page.click("#btn-new")
+        for message in ("Besoin", "Détails", "Je valide"):
+            send(page, message)
+        expect(page.locator("#progress-title")).to_have_text("Dossier prêt", timeout=30_000)
+        expect(page.locator("#progress-bar")).to_have_attribute("style", re.compile("100%"))
+        page.reload()
+        expect(page.locator("#progress-title")).to_have_text("Dossier prêt")
+        page.close()

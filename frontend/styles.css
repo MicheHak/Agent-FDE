@@ -189,3 +189,20 @@ button { font: inherit; cursor: pointer; }
 .ask-value { font-weight: 600; color: var(--accent); }
 .ask .btn { justify-self: start; min-height: 44px; }
 .ask .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* --- Progression de la construction --- */
+.progress { border-top: 1px solid var(--border); background: var(--warn-soft); padding: 10px 20px; }
+.progress > * { max-width: 760px; margin-left: auto; margin-right: auto; }
+.progress.ready { background: var(--accent-soft); }
+.progress.error { background: var(--danger-soft); }
+.progress-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.progress p { margin: 4px auto; font-size: 13px; overflow-wrap: anywhere; }
+.progress .alert { margin: 6px auto; }
+.progress-bar { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; margin-top: 6px; }
+.progress-bar div { height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+.spinner { width: 14px; height: 14px; border: 2px solid var(--border-strong); border-top-color: var(--warn); border-radius: 50%; animation: spin 1s linear infinite; }
+.progress.ready .spinner, .progress.error .spinner { animation: none; border-color: transparent; }
+.progress.ready .spinner::after { content: "✓"; color: var(--ok); }
+.progress.error .spinner::after { content: "!"; color: var(--danger); font-weight: 700; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }

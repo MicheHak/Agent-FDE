@@ -42,6 +42,7 @@ def _defaults() -> dict:
         },
         "prompt_versions": {},
         "build_tokens": 0,
+        "build_progress": None,
         "build_count": 0,
         "error": None,
     }

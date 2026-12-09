@@ -284,3 +284,18 @@ async def test_static_files_do_not_hide_api(monkeypatch, tmp_path):
         assert page.text == "<h1>FDE</h1>"
         assert page.headers["cache-control"] == "no-cache"
         assert (await client.get("/api/health")).json()["status"] == "ok"
+
+
+async def test_session_view_exposes_build_progress():
+    session = storage.new_session()
+    session.update(brief=BRIEF, level="poc", phase="building")
+    storage.save(session)
+    async with api() as client:
+        before = (await client.get(f"/api/sessions/{session['id']}")).json()
+        assert before["progress"] is None
+        build._prepare(session, None)
+        shown = (await client.get(f"/api/sessions/{session['id']}")).json()["progress"]
+    assert shown["state"] == "running"
+    assert shown["turn"] == 0
+    assert shown["files_expected"] > 0
+    assert shown["idle_seconds"] >= 0

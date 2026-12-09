@@ -119,6 +119,33 @@ def end_message(summary: dict) -> str:
     return "\n\n".join(parts)
 
 
+def _touch(session: dict, **changes: Any) -> None:
+    """Met à jour l'indicateur de progression (sans contenu de message ni secret)."""
+    progress = session.get("build_progress") or {}
+    progress.update(changes, last_activity_at=time.time())
+    session["build_progress"] = progress
+
+
+def progress_view(session: dict) -> dict | None:
+    """Progression publique de la construction ; None tant qu'aucune n'a démarré."""
+    progress = session.get("build_progress")
+    if not progress:
+        return None
+    level = session.get("level")
+    expected = len(blueprints.required_files(level)) if level else 0
+    state = {"building": "running", "done": "ready", "error": "error"}.get(session["phase"], "idle")
+    now = time.time()
+    return {
+        **progress,
+        "state": state,
+        "elapsed_seconds": int(now - progress["started_at"]),
+        "idle_seconds": int(now - progress["last_activity_at"]),
+        "max_turns": config.MAX_BUILD_TURNS,
+        "files_written": len(session["files"]),
+        "files_expected": expected,
+    }
+
+
 def _compact_block(block: dict) -> bool:
     if block["type"] == "tool_use" and block["name"] == "write_file":
         content = block["input"].get("content")
@@ -145,6 +172,8 @@ def compact(messages: list[dict]) -> bool:
 def _prepare(session: dict, instruction: str | None) -> None:
     """Met la session en construction et complète l'historique."""
     session.update(phase="building", error=None, build_tokens=0)
+    now = time.time()
+    session["build_progress"] = {"turn": 0, "last_file": None, "started_at": now, "last_activity_at": now}
     session["build_count"] += 1
     session["prompt_versions"]["build"] = prompts.version("build-system")
     messages = session["build_messages"]
@@ -231,6 +260,8 @@ def _run_tools(session: dict, tool_uses: list[dict]) -> tuple[list[dict], dict |
         if finished:
             summary = use["input"]
         path = use["input"].get("path")
+        if use["name"] == "write_file" and not is_error and isinstance(path, str):
+            _touch(session, last_file=path)
         size = next((f["bytes"] for f in session["files"] if f["path"] == path), None)
         log(
             logger,
@@ -248,6 +279,7 @@ def _run_tools(session: dict, tool_uses: list[dict]) -> tuple[list[dict], dict |
 async def _turn(session: dict, turn: int) -> dict | None:
     """Un tour de modèle ; renvoie le résumé quand le dossier est validé."""
     _compact_history(session)
+    _touch(session, turn=turn)
     tool_uses, note = _store_reply(session, await _call_model(session, turn))
     results, summary = _run_tools(session, tool_uses)
     if not tool_uses:
@@ -255,6 +287,7 @@ async def _turn(session: dict, turn: int) -> dict | None:
     elif note:
         results.append({"type": "text", "text": note})
     session["build_messages"].append({"role": "user", "content": results})
+    _touch(session)
     storage.save(session)
     return summary
 

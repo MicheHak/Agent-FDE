@@ -276,3 +276,24 @@ async def test_cancel_and_conflict():
     await asyncio.sleep(0)
     assert build.tasks == {}
     await build.cancel(session["id"])  # sans tâche : sans effet
+
+
+async def test_progress_tracks_turns_and_last_file(monkeypatch):
+    monkeypatch.setattr(config, "MAX_BUILD_TURNS", 12)
+    _, session = await run(full_script())
+    progress = build.progress_view(session)
+    assert progress["state"] == "ready"
+    assert progress["turn"] == 4
+    assert progress["max_turns"] == 12
+    assert progress["files_written"] == len(session["files"])
+    assert progress["files_expected"] == len(blueprints.required_files("poc"))
+    assert progress["last_file"] == list(demo_dossier_files("poc"))[-1]
+    assert progress["last_activity_at"] >= progress["started_at"]
+    assert not {"messages", "build_messages", "brief"} & set(progress)
+
+
+async def test_progress_state_error_when_turns_exhausted(monkeypatch):
+    monkeypatch.setattr(config, "MAX_BUILD_TURNS", 1)
+    _, session = await run(full_script())
+    assert build.progress_view(session)["state"] == "error"
+    assert build.progress_view(storage.new_session()) is None

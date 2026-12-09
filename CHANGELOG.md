@@ -1,5 +1,11 @@
 # Journal des versions
 
+## Non publié
+
+### Ajouté
+
+- Indicateur de progression de la construction : champ `progress` dans la vue de session, bandeau animé (temps écoulé, étape N / max, fichiers écrits, barre estimée), état final « Dossier prêt » / « Erreur » avec reprise, alerte après 5 min sans activité ou connexion perdue.
+
 ## 1.1.0 — 2026-12-09
 
 ### Ajouté

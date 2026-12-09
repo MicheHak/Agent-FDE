@@ -15,6 +15,8 @@ const WHO = { user: "Vous", assistant: "FDE" };
 const POLL_MS = 2500;
 const RENDER_MS = 80;
 const LOST = "Connexion perdue, nouvel essai…";
+const STALL_SECONDS = 300;
+const PROGRESS_TITLES = { running: "Construction en cours…", ready: "Dossier prêt", error: "Erreur" };
 
 const $ = (id) => document.getElementById(id);
 
@@ -329,6 +331,44 @@ function renderLog(events) {
   $("log").replaceChildren(...items);
 }
 
+function formatDuration(seconds) {
+  const m = Math.floor(seconds / 60);
+  return m ? `${m} min ${String(seconds % 60).padStart(2, "0")} s` : `${seconds} s`;
+}
+
+// Bandeau de progression sous la conversation ; le temps avance localement entre deux relevés.
+function renderProgress() {
+  const session = state.current;
+  const progress = session?.progress;
+  const visible = !!progress && ["building", "done", "error"].includes(session.phase);
+  const wasHidden = $("build-progress").hidden;
+  const stick = nearBottom();
+  $("build-progress").hidden = !visible;
+  if (!visible) return;
+  const sinceView = Math.floor((Date.now() - (session.viewAt || Date.now())) / 1000);
+  const idle = progress.idle_seconds + sinceView;
+  const running = progress.state === "running";
+  const ratio = progress.files_expected ? progress.files_written / progress.files_expected : 0;
+  const percent = running ? Math.min(95, Math.round(ratio * 100)) : progress.state === "ready" ? 100 : Math.min(95, Math.round(ratio * 100));
+  $("build-progress").className = `progress ${progress.state}`;
+  $("progress-title").textContent = PROGRESS_TITLES[progress.state] || "";
+  $("progress-time").textContent = `Temps écoulé : ${formatDuration(progress.elapsed_seconds + (running ? sinceView : 0))}`;
+  $("progress-bar").style.width = `${percent}%`;
+  $("progress-bar-wrap").title = `Estimation : ${percent} %`;
+  const turn = `étape ${progress.turn} / ${progress.max_turns}`;
+  const files = `${progress.files_written} fichier(s) écrit(s)${progress.files_expected ? ` sur ~${progress.files_expected} attendus` : ""}`;
+  const last = progress.last_file ? ` · dernier : ${progress.last_file}` : "";
+  $("progress-detail").textContent = `${turn} · ${files}${last} · barre : estimation ${percent} %`;
+  let alert = "";
+  if (running && state.lost) alert = "Flux perdu : reconnexion automatique en cours…";
+  else if (running && idle >= STALL_SECONDS) alert = `Aucune activité depuis ${Math.floor(idle / 60)} min : la construction semble bloquée.`;
+  $("progress-alert").hidden = !alert;
+  $("progress-alert").textContent = alert;
+  $("btn-progress-resume").hidden = progress.state !== "error";
+  // Le bandeau réduit la zone de chat : on reste collé en bas s'il l'était.
+  if (wasHidden && stick) scrollDown();
+}
+
 function renderPanel() {
   const session = state.current;
   for (const id of ["stepper-card", "level-card", "actions-card", "files-card", "log-card"]) $(id).hidden = true;
@@ -376,6 +416,7 @@ function renderAll() {
   renderComposer();
   renderPanel();
   renderUsage();
+  renderProgress();
 }
 
 // --- markdown ---
@@ -412,7 +453,7 @@ let previewText = "";
 let pendingDelete = null;
 
 function setCurrent(session) {
-  state.current = session;
+  state.current = session ? { ...session, viewAt: Date.now() } : null;
   history.replaceState(null, "", session ? `#/s/${session.id}` : location.pathname);
 }
 
@@ -424,7 +465,8 @@ async function refreshSessions() {
 // Applique une vue reçue du serveur, si son projet est toujours affiché.
 function applyView(view) {
   if (state.current?.id !== view.id) return;
-  state.current = view;
+  state.current = { ...view, viewAt: Date.now() };
+  state.lost = false;
   renderAll();
   if (view.phase === "building") startPolling();
   else stopPolling();
@@ -642,16 +684,20 @@ function startPolling() {
     } catch (error) {
       if (error.status === 401 || error.status === 404) return;
       toast(LOST);
+      state.lost = true;
+      renderProgress();
     }
     // Un autre projet a pu être ouvert pendant la requête.
     if (state.pollTimer !== timer) return;
     if (!view) startPolling();
     else if (view.phase === "building") {
       const chatChanged = view.chat.length !== state.current.chat.length;
-      state.current = view;
+      state.current = { ...view, viewAt: Date.now() };
+      state.lost = false;
       if (chatChanged) renderChat();
       renderPanel();
       renderUsage();
+      renderProgress();
       startPolling();
     } else {
       applyView(view);
@@ -684,6 +730,8 @@ function bindEvents() {
   $("btn-new").addEventListener("click", actions.newSession);
   $("btn-send").addEventListener("click", actions.send);
   $("btn-resume").addEventListener("click", actions.resume);
+  $("btn-progress-resume").addEventListener("click", actions.resume);
+  setInterval(renderProgress, 1000);
   $("btn-reopen").addEventListener("click", actions.reopen);
   $("btn-download").addEventListener("click", actions.download);
   $("input").addEventListener("input", autoGrow);
