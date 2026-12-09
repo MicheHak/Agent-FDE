@@ -50,3 +50,4 @@
 - F8b retouches 2 : --allowedTools/--allowed-tools reconnus comme clé d'autorisés, _DENY_MARK supprimé ; test_validator 57/57.
 - F9 : nombre de fichiers attendus par niveau (blueprints.json : 25/50/70, plancher = obligatoires), libellé « estimation dépassée » ; +1 unitaire, e2e progress 4/4, suite verte, ruff ok.
 - F9 retouches d'examen : e2e avec attendu réaliste (50), captures progression régénérées ; e2e progression 4/4.
+- Vérification finale : toutes cases cochées, suite 100 %, ruff ok, couverture 98 %, specs/ intact ; status COMPLETE.
