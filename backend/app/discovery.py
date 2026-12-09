@@ -261,13 +261,18 @@ def progress_line(session: dict) -> str:
     level = session.get("level")
     if level not in LEVELS:
         return "*Découverte · niveau à déterminer*"
-    answers = sum(
-        1 for m in session["messages"] if m["role"] == "user" and isinstance(m["content"], str)
-    )
+    answers = sum(1 for m in session["chat_log"] if m["role"] == "user")
     return f"*Découverte · niveau {level} · thèmes couverts {min(answers, 10)}/10*"
 
 
-def ensure_progress_line(session: dict, content: list[dict], emit: Emit) -> None:
+def _ends_with_progress(text: str) -> bool:
+    lines = [x for x in text.splitlines() if x.strip()]
+    return bool(lines) and bool(PROGRESS_LINE.match(lines[-1].strip()))
+
+
+def ensure_progress_line(
+    session: dict, content: list[dict], emit: Emit, previous: list[str] | None = None
+) -> None:
     """Si le message finit par `ask_user` sans ligne d'avancement, l'ajoute (stocké et diffusé)."""
     idx = next(
         (i for i, b in enumerate(content) if b["type"] == "tool_use" and b["name"] == ASK_TOOL),
@@ -277,9 +282,10 @@ def ensure_progress_line(session: dict, content: list[dict], emit: Emit) -> None
         return
     texts = [i for i in range(idx) if content[i]["type"] == "text" and content[i]["text"].strip()]
     if texts:
-        lines = [x for x in content[texts[-1]]["text"].splitlines() if x.strip()]
-        if PROGRESS_LINE.match(lines[-1].strip()):
+        if _ends_with_progress(content[texts[-1]]["text"]):
             return
+    elif previous and _ends_with_progress(previous[-1]):
+        return  # le message du tour se terminait déjà par la ligne
     line = progress_line(session)
     if texts:
         block = content[texts[-1]]
@@ -296,7 +302,7 @@ async def _converse(session: dict, emit: Emit, texts: list[str]) -> None:
         if texts:
             emit({"type": "text", "text": "\n\n"})
         content, note = await _call_model(session, emit)
-        ensure_progress_line(session, content, emit)
+        ensure_progress_line(session, content, emit, texts)
         session["messages"].append({"role": "assistant", "content": content})
         texts += [
             b["text"]

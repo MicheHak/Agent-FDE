@@ -108,3 +108,25 @@ async def test_progress_line_kept_when_present_and_uses_level():
     assert session2["messages"][-2]["content"][0]["text"].endswith(
         "*Découverte · niveau equipe · thèmes couverts 1/10*"
     )
+
+
+async def test_progress_counter_counts_answers_after_ask():
+    session = storage.new_session()
+    await turn(session, [msg(text("Un."), tool("ask_user", {"questions": [SINGLE]}))])
+    await turn(session, [msg(text("Deux."), tool("ask_user", {"questions": [SINGLE]}))], "Jour")
+    session["level"] = "poc"
+    assert discovery.progress_line(session).endswith("thèmes couverts 2/10*")
+    await turn(session, [msg(text("Trois."), tool("ask_user", {"questions": [SINGLE]}))], "Semaine")
+    assert session["messages"][-2]["content"][0]["text"].endswith("thèmes couverts 3/10*")
+
+
+async def test_no_second_progress_line_in_multi_call_turn():
+    session = storage.new_session()
+    line = "*Découverte · niveau poc · thèmes couverts 1/10*"
+    first = msg(text(f"Je note.\n\n{line}"), tool("set_level", {"level": "poc"}))
+    second = msg(tool("ask_user", {"questions": [SINGLE]}))
+    _, events = await turn(session, [first, second])
+    full = session["chat_log"][-1]["text"]
+    assert full.count("thèmes couverts") == 1
+    streamed = "".join(e["text"] for e in events if e["type"] == "text")
+    assert streamed.count("thèmes couverts") == 1

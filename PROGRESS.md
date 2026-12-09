@@ -261,3 +261,5 @@ E12b (niveau `production` seul, plafond 5 000 000), un seul lancement, sans repr
 | `dossier-20261208-223020` | `production` | 2 910 922 | 2 052 s | 0 |
 
 Total de l'étape 12 avec E12b : 8 397 966. Total des étapes 10 à 12 : 12 123 933.
+
+- F5 retouches d'examen : compteur de thèmes basé sur les réponses du `chat_log` (réponses après `ask_user` comptées) ; pas de seconde ligne d'avancement si un texte précédent du tour la porte déjà. 2 tests ajoutés.
