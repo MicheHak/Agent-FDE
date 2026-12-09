@@ -52,3 +52,14 @@ def test_demo_interview_build_and_modification(client):
     view = _wait_done(client, session_id)
     assert view["phase"] == "done", view["error"]
     assert "CHANGELOG.md" in {f["path"] for f in view["files"]}
+
+
+def test_demo_emits_ask_and_session_exposes_it(client):
+    session_id = client.post("/api/sessions").json()["id"]
+    url = f"/api/sessions/{session_id}/messages"
+    first = client.post(url, json={"text": "Je veux une veille"}).text
+    assert '"type": "ask"' in first
+    view = client.get(f"/api/sessions/{session_id}").json()
+    assert [q["type"] for q in view["ask"]] == ["single", "scale"]
+    client.post(url, json={"text": "Chaque jour, 5"})
+    assert client.get(f"/api/sessions/{session_id}").json()["ask"] is None

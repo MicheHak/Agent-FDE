@@ -231,6 +231,25 @@ def _user_texts(messages: list[dict]) -> list[str]:
     ]
 
 
+_DEMO_QUESTIONS = [
+    {
+        "id": "frequence",
+        "text": "À quelle fréquence l'agent sera-t-il utilisé ?",
+        "type": "single",
+        "options": ["Chaque jour", "Chaque semaine", "Ponctuellement"],
+    },
+    {
+        "id": "volume",
+        "text": "Combien de personnes l'utiliseront ?",
+        "type": "scale",
+        "min": 1,
+        "max": 50,
+        "step": 1,
+        "unit": "personnes",
+    },
+]
+
+
 def _demo_discovery(messages: list[dict]) -> FakeMessage:
     turns = len(_user_texts(messages))
     answered_tool = any(b["type"] == "tool_result" for b in _blocks(messages[-1]))
@@ -244,7 +263,7 @@ def _demo_discovery(messages: list[dict]) -> FakeMessage:
             tool("set_level", {"level": "poc", "raison": "Démonstration"}),
         )
     if turns == 1:
-        return msg(text("*Découverte · poc · 1/3*"))
+        return msg(text("*Découverte · poc · 1/3*"), tool("ask_user", {"questions": _DEMO_QUESTIONS}))
     if turns == 2:
         return msg(
             text(
