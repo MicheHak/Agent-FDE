@@ -138,7 +138,7 @@ def progress_view(session: dict) -> dict | None:
     if not progress:
         return None
     level = session.get("level")
-    expected = len(blueprints.required_files(level)) if level else 0
+    expected = blueprints.expected_files(level) if level else 0
     state = {"building": "running", "done": "ready", "error": "error"}.get(session["phase"], "idle")
     now = time.time()
     return {

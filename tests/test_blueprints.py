@@ -41,3 +41,13 @@ def test_render_production():
     # Les minimums sont ceux du niveau demandé, jamais ceux des niveaux hérités.
     assert "dataset.jsonl : 10." not in text and "dataset.jsonl : 30." in text
     assert sum(line.startswith("- `") for line in text.splitlines()) == 41
+
+
+def test_expected_files_per_level(monkeypatch):
+    levels = blueprints.load()["levels"]
+    assert [levels[n]["expected_files"] for n in ("poc", "equipe", "production")] == [25, 50, 70]
+    assert blueprints.expected_files("equipe") == 50
+    for level in ("poc", "equipe", "production"):
+        assert blueprints.expected_files(level) >= len(blueprints.required_files(level))
+    monkeypatch.setitem(blueprints.load()["levels"]["poc"], "expected_files", 1)
+    assert blueprints.expected_files("poc") == len(blueprints.required_files("poc"))

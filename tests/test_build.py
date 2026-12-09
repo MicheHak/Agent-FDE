@@ -286,7 +286,7 @@ async def test_progress_tracks_turns_and_last_file(monkeypatch):
     assert progress["turn"] == 4
     assert progress["max_turns"] == 12
     assert progress["files_written"] == len(session["files"])
-    assert progress["files_expected"] == len(blueprints.required_files("poc"))
+    assert progress["files_expected"] == blueprints.expected_files("poc") >= 25
     assert progress["last_file"] == list(demo_dossier_files("poc"))[-1]
     assert progress["last_activity_at"] >= progress["started_at"]
     assert not {"messages", "build_messages", "brief"} & set(progress)

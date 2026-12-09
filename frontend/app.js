@@ -358,7 +358,9 @@ function renderProgress() {
   const turn = `étape ${progress.turn} / ${progress.max_turns}`;
   const files = `${progress.files_written} fichier(s) écrit(s)${progress.files_expected ? ` sur ~${progress.files_expected} attendus` : ""}`;
   const last = progress.last_file ? ` · dernier : ${progress.last_file}` : "";
-  $("progress-detail").textContent = `${turn} · ${files}${last} · barre : estimation ${percent} %`;
+  const exceeded = running && progress.files_expected && progress.files_written > progress.files_expected;
+  const estimate = exceeded ? "estimation dépassée, construction toujours en cours" : `estimation ${percent} %`;
+  $("progress-detail").textContent = `${turn} · ${files}${last} · barre : ${estimate}`;
   let alert = "";
   if (running && (state.lost || state.streamDown)) alert = "Flux perdu : reconnexion automatique en cours…";
   else if (running && idle >= STALL_SECONDS) alert = `Aucune activité depuis ${Math.floor(idle / 60)} min : la construction semble bloquée.`;

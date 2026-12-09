@@ -491,6 +491,10 @@ def test_progress_banner_running_stalled_and_reload(browser, tmp_path):
         expect(page.locator("#progress-alert")).to_contain_text("Aucune activité depuis", timeout=8_000)
         mode["written"] = 10
         expect(page.locator("#progress-detail")).to_contain_text("estimation 95 %", timeout=8_000)
+        mode["written"] = 12
+        expect(page.locator("#progress-detail")).to_contain_text(
+            "estimation dépassée, construction toujours en cours", timeout=8_000
+        )
         mode["state"] = "error"
         expect(page.locator("#progress-title")).to_have_text("Erreur", timeout=8_000)
         expect(page.locator("#btn-progress-resume")).to_be_visible()

@@ -2,6 +2,7 @@
   "levels": {
     "poc": {
       "label": "POC",
+      "expected_files": 25,
       "min_eval_cases": 10,
       "min_redteam_cases": 0,
       "files": [
@@ -114,6 +115,7 @@
     "equipe": {
       "label": "Équipe",
       "extends": "poc",
+      "expected_files": 50,
       "min_eval_cases": 20,
       "min_redteam_cases": 0,
       "files": [
@@ -150,6 +152,7 @@
     "production": {
       "label": "Production",
       "extends": "equipe",
+      "expected_files": 70,
       "min_eval_cases": 30,
       "min_redteam_cases": 15,
       "files": [

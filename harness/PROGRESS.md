@@ -48,3 +48,4 @@
 - F8b : V16 rattache les listes d'interdits multi-lignes (crochets, parenthèses, antislash, YAML) ; npm/pnpm/yarn ajoutés comme npx. Tests 296/296 verts, ruff ok.
 - F8b retouches d'examen : V16 ne compte la profondeur qu'après la clé (appel multi-lignes vu) et ne signale que sous une clé d'autorisés (assert/commentaire ignorés). Tests 100 %.
 - F8b retouches 2 : --allowedTools/--allowed-tools reconnus comme clé d'autorisés, _DENY_MARK supprimé ; test_validator 57/57.
+- F9 : nombre de fichiers attendus par niveau (blueprints.json : 25/50/70, plancher = obligatoires), libellé « estimation dépassée » ; +1 unitaire, e2e progress 4/4, suite verte, ruff ok.

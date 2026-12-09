@@ -61,6 +61,12 @@ def required_files(level: str) -> list[str]:
     return list(dict.fromkeys(f["path"] for block in _chain(level) for f in block["files"]))
 
 
+def expected_files(level: str) -> int:
+    """Nombre de fichiers attendus (estimation de progression), jamais sous les obligatoires."""
+    configured = load()["levels"][level].get("expected_files", 0)
+    return max(configured, len(required_files(level)))
+
+
 def limits(level: str) -> dict[str, int]:
     block = load()["levels"][level]
     return {key: block[key] for key in ("min_eval_cases", "min_redteam_cases")}
