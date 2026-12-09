@@ -44,3 +44,4 @@
 - **[F7]** Indicateur de progression : `progress` dans la vue (tour, fichiers, activité), bandeau animé, alerte 5 min/flux perdu, état final ; +2 unitaires, +1 API, +3 e2e, captures. Suite verte, e2e verts, ruff propre.
 - F7 retouches d'examen : flux SSE build/events (+front, reconnexion), progression remise à zéro au passage en building ; +2 API, +1 e2e. Suite verte.
 - F8 (evolution 08) : règles V14–V16 du validateur + section de durcissement dans build-system.md ; suite verte, aucun appel réel.
+- F8 retouches d'examen : V16 ne vise plus que les listes d'outils autorisés (interdits et .md ignorés) ; test élargi ; suite verte.

@@ -398,10 +398,20 @@ def _v15_runbook_events(files: Files, level: str) -> list[str]:
     ]
 
 
+_DENY_MARK = re.compile(r"disallow|deny|denied|block|forbid", re.IGNORECASE)
+
+
 def _v16_risky_tools(files: Files, level: str) -> list[str]:
+    """Outils à risque dans une liste d'outils AUTORISÉS (listes d'interdits et docs ignorées)."""
     errors = []
     for path, text in _readable(files):
+        if path.endswith(".md"):
+            continue
+        depth = 0  # profondeur de crochets à l'intérieur d'une liste d'interdits
         for number, line in enumerate(text.split("\n"), start=1):
+            if depth > 0 or _DENY_MARK.search(line):
+                depth = max(0, depth + line.count("[") - line.count("]"))
+                continue
             match = _RISKY_TOOLS.search(line)
             if match and "signalé" not in line and "signale" not in line:
                 errors.append(

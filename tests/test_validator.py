@@ -297,6 +297,15 @@ def test_v16_risky_tools(equipe):
     assert errors(equipe, "equipe") == []
     put(equipe, "app/sub.py", 'ALLOWED = ["WebFetch"]  # signalé : hôtes filtrés\n')
     assert errors(equipe, "equipe") == []
+    # Listes d'interdits et documentation qui proscrit l'outil : pas de faux positif.
+    put(equipe, "app/sub.py", 'disallowed_tools = ["Bash(cat:*)", "WebFetch"]\n')
+    assert errors(equipe, "equipe") == []
+    multi = 'disallowed_tools = [\n    "Bash(cat:*)",\n    "WebFetch",\n]\nALLOWED = ["Read"]\n'
+    put(equipe, "app/sub.py", multi)
+    assert errors(equipe, "equipe") == []
+    put(equipe, "app/sub.py", 'ALLOWED = ["Read"]\n')
+    put(equipe, "docs/09-securite.md", "Jamais `Bash(cat:*)` ni WebFetch pour un sous-agent.\n")
+    assert errors(equipe, "equipe") == []
 
 
 def test_finalize_refuses_soft_compose_then_accepts():
