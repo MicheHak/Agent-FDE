@@ -299,3 +299,60 @@ async def test_session_view_exposes_build_progress():
     assert shown["turn"] == 0
     assert shown["files_expected"] > 0
     assert shown["idle_seconds"] >= 0
+
+
+async def test_modification_in_queue_resets_stale_progress(monkeypatch):
+    """Une modification en file d'attente n'expose pas l'ancienne progression."""
+    monkeypatch.setattr(config, "MAX_CONCURRENT_BUILDS", 1)
+    old = time.time() - 3000
+    session = storage.new_session()
+    session.update(brief=BRIEF, level="poc", phase="done")
+    session["build_progress"] = {
+        "turn": 40,
+        "last_file": "vieux.md",
+        "started_at": old,
+        "last_activity_at": old,
+    }
+    storage.save(session)
+    async with api() as client:
+        await build._get_semaphore().acquire()  # sémaphore saturé : la construction reste en file
+        try:
+            res = await client.post(f"/api/sessions/{session['id']}/messages", json={"text": "Change"})
+            assert res.status_code == 202
+            shown = (await client.get(f"/api/sessions/{session['id']}")).json()["progress"]
+            await build.cancel(session["id"])
+        finally:
+            build._get_semaphore().release()
+    assert shown["state"] == "running"
+    assert shown["turn"] == 0
+    assert shown["last_file"] is None
+    assert shown["idle_seconds"] < 60
+    assert shown["elapsed_seconds"] < 60
+
+
+async def test_build_events_stream_progress_without_message_content():
+    session = storage.new_session()
+    session.update(brief=BRIEF, level="poc", phase="building")
+    build.init_progress(session)
+    session["chat_log"].append({"role": "user", "text": "SECRET-MESSAGE"})
+    storage.save(session)
+    app = create_app(ping_seconds=0.05)
+
+    async def finish() -> None:
+        await asyncio.sleep(0.3)
+        storage.save({**storage.load(session["id"]), "phase": "done"})
+
+    finisher = asyncio.create_task(finish())
+    async with api(app) as client:
+        res = await asyncio.wait_for(client.get(f"/api/sessions/{session['id']}/build/events"), 10)
+    await finisher
+    assert res.headers["content-type"].startswith("text/event-stream")
+    frames = [json.loads(line[6:]) for line in res.text.splitlines() if line.startswith("data: ")]
+    assert len(frames) >= 2
+    assert frames[0]["type"] == "progress"
+    assert frames[0]["state"] == "running"
+    assert frames[0]["max_turns"] == config.MAX_BUILD_TURNS
+    assert frames[-1]["state"] == "ready"
+    assert "SECRET-MESSAGE" not in json.dumps(frames)
+    async with api() as client:
+        assert (await client.get("/api/sessions/inconnu/build/events")).status_code == 404

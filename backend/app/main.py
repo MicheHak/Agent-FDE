@@ -24,6 +24,7 @@ from app.logging_setup import log, setup_logging
 logger = logging.getLogger(__name__)
 
 PING_SECONDS = 15.0
+BUILD_EVENTS_SECONDS = 2.0
 PURGE_INTERVAL_SECONDS = 86_400
 MAX_MESSAGE_CHARS = 20_000
 LOGIN_MAX_FAILURES = 5
@@ -238,6 +239,7 @@ def _start_build(session: dict, instruction: str | None = None) -> None:
         raise HTTPException(409, str(exc)) from exc
     # Aucun `await` depuis start() : la tâche relira la session après cette écriture.
     session.update(phase="building", error=None)
+    build.init_progress(session)
     storage.save(session)
 
 
@@ -290,6 +292,32 @@ async def post_message(session_id: str, body: MessageIn, request: Request) -> Re
     queue = await _start_turn(request.app, session, text, lock)
     return StreamingResponse(
         _sse(queue, state.ping_seconds), media_type="text/event-stream", headers=SSE_HEADERS
+    )
+
+
+async def _progress_sse(session_id: str, interval: float) -> AsyncIterator[str]:
+    """Flux de progression : état public uniquement, jusqu'à la fin de la construction."""
+    while True:
+        session = storage.load(session_id)
+        if session is None:
+            return
+        progress = build.progress_view(session)
+        if progress:
+            event = {"type": "progress", "phase": session["phase"], **progress}
+            yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+        else:
+            yield ": ping\n\n"
+        if session["phase"] != "building":
+            return
+        await asyncio.sleep(interval)
+
+
+@private.get("/sessions/{session_id}/build/events")
+async def build_events(session_id: str, request: Request) -> Response:
+    _load(session_id)
+    interval = min(BUILD_EVENTS_SECONDS, request.app.state.ping_seconds)
+    return StreamingResponse(
+        _progress_sse(session_id, interval), media_type="text/event-stream", headers=SSE_HEADERS
     )
 
 

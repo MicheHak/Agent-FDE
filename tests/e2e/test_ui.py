@@ -537,3 +537,37 @@ def test_progress_banner_real_build_ends_ready(browser, tmp_path):
         page.reload()
         expect(page.locator("#progress-title")).to_have_text("Dossier prêt")
         page.close()
+
+
+def test_progress_stream_cut_then_reconnects(browser, tmp_path):
+    import json as jsonlib
+
+    with server(tmp_path) as url:
+        page = new_page(browser, url)
+        stored = page.evaluate("fetch('/api/sessions', {method: 'POST'}).then(r => r.json())")
+        session_id = stored["id"]
+        page.goto(f"{url}/#/s/{session_id}")
+        flux = {"cut": True, "calls": 0}
+        frame = {"type": "progress", "phase": "building", **_building_view(stored)["progress"]}
+
+        def events(route):
+            flux["calls"] += 1
+            if flux["cut"]:
+                route.abort()
+            else:
+                body = f"data: {jsonlib.dumps(frame)}\n\n"
+                route.fulfill(status=200, content_type="text/event-stream", body=body)
+
+        page.route(f"**/api/sessions/{session_id}/build/events", events)
+        page.route(
+            f"**/api/sessions/{session_id}",
+            lambda route: route.fulfill(
+                status=200, content_type="application/json", body=jsonlib.dumps(_building_view(stored))
+            ),
+        )
+        page.reload()
+        expect(page.locator("#progress-alert")).to_contain_text("Flux perdu", timeout=10_000)
+        flux["cut"] = False
+        expect(page.locator("#progress-alert")).to_be_hidden(timeout=15_000)
+        assert flux["calls"] >= 2
+        page.close()

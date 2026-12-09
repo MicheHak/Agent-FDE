@@ -126,6 +126,12 @@ def _touch(session: dict, **changes: Any) -> None:
     session["build_progress"] = progress
 
 
+def init_progress(session: dict) -> None:
+    """Remet la progression à zéro dès le passage en `building` (même en file d'attente)."""
+    now = time.time()
+    session["build_progress"] = {"turn": 0, "last_file": None, "started_at": now, "last_activity_at": now}
+
+
 def progress_view(session: dict) -> dict | None:
     """Progression publique de la construction ; None tant qu'aucune n'a démarré."""
     progress = session.get("build_progress")
@@ -172,8 +178,7 @@ def compact(messages: list[dict]) -> bool:
 def _prepare(session: dict, instruction: str | None) -> None:
     """Met la session en construction et complète l'historique."""
     session.update(phase="building", error=None, build_tokens=0)
-    now = time.time()
-    session["build_progress"] = {"turn": 0, "last_file": None, "started_at": now, "last_activity_at": now}
+    init_progress(session)
     session["build_count"] += 1
     session["prompt_versions"]["build"] = prompts.version("build-system")
     messages = session["build_messages"]

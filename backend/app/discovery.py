@@ -156,6 +156,7 @@ def launch_build(session: dict, brief: dict) -> None:
     session["build_messages"] = []
     session["phase"] = "building"
     session["error"] = None
+    build.init_progress(session)
     storage.add_event(session, "build", f"Construction lancée (niveau {brief['level']})")
     storage.save(session)
     log(

@@ -360,7 +360,7 @@ function renderProgress() {
   const last = progress.last_file ? ` · dernier : ${progress.last_file}` : "";
   $("progress-detail").textContent = `${turn} · ${files}${last} · barre : estimation ${percent} %`;
   let alert = "";
-  if (running && state.lost) alert = "Flux perdu : reconnexion automatique en cours…";
+  if (running && (state.lost || state.streamDown)) alert = "Flux perdu : reconnexion automatique en cours…";
   else if (running && idle >= STALL_SECONDS) alert = `Aucune activité depuis ${Math.floor(idle / 60)} min : la construction semble bloquée.`;
   $("progress-alert").hidden = !alert;
   $("progress-alert").textContent = alert;
@@ -468,8 +468,10 @@ function applyView(view) {
   state.current = { ...view, viewAt: Date.now() };
   state.lost = false;
   renderAll();
-  if (view.phase === "building") startPolling();
-  else stopPolling();
+  if (view.phase === "building") {
+    startPolling();
+    startStream();
+  } else stopAll();
 }
 
 async function guard(task) {
@@ -505,7 +507,7 @@ const actions = {
   newSession: () =>
     guard(async () => {
       const view = await api("/api/sessions", { method: "POST" });
-      stopPolling();
+      stopAll();
       setCurrent(view);
       closeDrawers();
       await refreshSessions();
@@ -516,7 +518,7 @@ const actions = {
   openSession: (id) =>
     guard(async () => {
       const view = await api(`/api/sessions/${id}`);
-      stopPolling();
+      stopAll();
       setCurrent(view);
       closeDrawers();
       applyView(view);
@@ -536,7 +538,7 @@ const actions = {
       $("confirm").hidden = true;
       await api(`/api/sessions/${id}`, { method: "DELETE" });
       if (state.current?.id === id) {
-        stopPolling();
+        stopAll();
         setCurrent(null);
       }
       await refreshSessions();
@@ -674,6 +676,74 @@ function stopPolling() {
   state.pollTimer = null;
 }
 
+// Arrêt complet : sondage et flux (changement de projet, fin de construction).
+function stopAll() {
+  stopPolling();
+  stopStream();
+  state.streamDown = false;
+}
+
+// Flux SSE de progression (fetch + getReader) ; reconnexion automatique s'il casse.
+function stopStream() {
+  clearTimeout(state.streamTimer);
+  state.streamAbort?.abort();
+  state.streamAbort = null;
+  state.streamId = null;
+}
+
+function onProgressFrame(frame) {
+  if (!state.current || state.current.id !== state.streamId) return;
+  const { type, phase, ...progress } = frame;
+  state.current = { ...state.current, progress, viewAt: Date.now() };
+  state.streamDown = false;
+  renderProgress();
+}
+
+async function readProgressStream(id, signal) {
+  const res = await fetch(`/api/sessions/${id}/build/events`, { headers: { "X-Access-Token": state.token }, signal });
+  if (!res.ok) throw new ApiError(res.status, "flux indisponible");
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffer += decoder.decode(value, { stream: true });
+    let i;
+    while ((i = buffer.indexOf("\n\n")) >= 0) {
+      const frame = buffer.slice(0, i);
+      buffer = buffer.slice(i + 2);
+      for (const line of frame.split("\n")) {
+        if (line.startsWith("data: ")) onProgressFrame(JSON.parse(line.slice(6)));
+      }
+    }
+  }
+}
+
+function startStream() {
+  const id = state.current?.id;
+  if (!id || state.streamId === id) return;
+  stopStream();
+  state.streamId = id;
+  const controller = new AbortController();
+  state.streamAbort = controller;
+  readProgressStream(id, controller.signal)
+    .catch((error) => {
+      if (controller.signal.aborted || error.status === 401 || error.status === 404) return null;
+      return "lost";
+    })
+    .then((outcome) => {
+      if (controller.signal.aborted || state.streamAbort !== controller) return;
+      state.streamAbort = null;
+      state.streamId = null;
+      state.streamDown = outcome === "lost";
+      // Fin normale : la construction est finie, le sondage prend le relais ; sinon, perte du flux.
+      if (state.current?.phase !== "building") return;
+      if (outcome === "lost") renderProgress();
+      state.streamTimer = setTimeout(startStream, 3000);
+    });
+}
+
 function startPolling() {
   stopPolling();
   const id = state.current.id;
@@ -710,7 +780,7 @@ function startPolling() {
 // --- init ---
 
 function showLogin() {
-  stopPolling();
+  stopAll();
   $("login").hidden = false;
   $("password").focus();
 }
