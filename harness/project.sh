@@ -261,9 +261,9 @@ DOCKER_ALLOW_NON_VM="${DOCKER_ALLOW_NON_VM:-0}"
 # HARNESS_ANTHROPIC_API_KEY ; hors d'elles, ni l'agent ni la suite ne la voient),
 # les seules commandes qui peuvent facturer, et un plafond de tokens cumulé
 # (0 = aucun) que mesure project_paid_api_tokens.
-PAID_API_TASKS="${PAID_API_TASKS:-E10 E11 E12 E12b F3 F5}"
+PAID_API_TASKS="${PAID_API_TASKS:-E10 E11 E12 E12b F3 F5 F6}"
 PAID_API_SCRIPTS="${PAID_API_SCRIPTS:-scripts/smoke_real.py evals/run_interview_evals.py evals/run_dossier_evals.py}"
-PAID_API_MAX_TOKENS="${PAID_API_MAX_TOKENS:-15000000}"
+PAID_API_MAX_TOKENS="${PAID_API_MAX_TOKENS:-16500000}"
 # Obligatoire avec un plafond : un entier sur stdout, les tokens déjà facturés,
 # lus dans les rapports des scripts. Sans mesure, la boucle refuse de démarrer.
 project_paid_api_tokens() {
