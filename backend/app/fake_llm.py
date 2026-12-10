@@ -260,11 +260,17 @@ class _SlowStream(_FakeStream):
 class _DemoMessages:
     @asynccontextmanager
     async def stream(self, **kwargs) -> AsyncIterator[_FakeStream]:
-        if _is_build(kwargs):
+        if _is_review(kwargs):
+            yield _FakeStream(msg(tool("report_review", {"findings": []})))
+        elif _is_build(kwargs):
             await asyncio.sleep(_BUILD_DELAY)
             yield _FakeStream(_demo_build(kwargs["messages"]))
         else:
             yield _SlowStream(_demo_discovery(kwargs["messages"]))
+
+
+def _is_review(kwargs: dict) -> bool:
+    return any(t["name"] == "report_review" for t in kwargs["tools"])
 
 
 def _is_build(kwargs: dict) -> bool:

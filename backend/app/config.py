@@ -17,6 +17,7 @@ _INT_DEFAULTS = {
     "MAX_FILE_BYTES": 250_000,
     "COMPACT_CHARS": 350_000,
     "RETENTION_DAYS": 0,
+    "REVIEW_MAX_ROUNDS": 2,
 }
 _STR_DEFAULTS = {
     "ANTHROPIC_API_KEY": "",
@@ -25,6 +26,7 @@ _STR_DEFAULTS = {
     "MODEL_BUILD": "claude-opus-5-5",
     "LOG_LEVEL": "INFO",
     "FDE_FAKE_LLM": "",
+    "ADVERSARIAL_REVIEW": "on",
 }
 _PATH_DEFAULTS = {"DATA_DIR": "/data", "FRONTEND_DIR": "/srv/frontend"}
 _PRICE_VARS = {

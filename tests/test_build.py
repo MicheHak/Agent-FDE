@@ -35,6 +35,9 @@ def writes():
     ]
 
 
+CLEAN_REVIEW = msg(tool("report_review", {"findings": []}))
+
+
 def finalize():
     return tool("finalize", SUMMARY)
 
@@ -307,8 +310,85 @@ async def test_fake_client_fixes_unhardened_compose():
     soft = dict(files, **{"docker-compose.yml": "services:\n  app:\n    build: .\n"})
     first = [tool("write_file", {"path": p, "content": c}) for p, c in soft.items()]
     fix = tool("write_file", {"path": "docker-compose.yml", "content": files["docker-compose.yml"]})
-    _, s = await run([msg(*first, finalize()), msg(fix, finalize())], session)
+    _, s = await run([msg(*first, finalize()), msg(fix, finalize()), CLEAN_REVIEW], session)
     blocks = s["build_messages"][2]["content"]
     result = next(b for b in blocks if b["type"] == "tool_result" and b["is_error"])
     assert "durcissement manquant" in result["content"]
     assert s["phase"] == "done"
+
+
+BLOCKER = {
+    "severity": "blocking",
+    "perspective": "attaquant",
+    "point": 3,
+    "file": "app/runner.py",
+    "description": "Le jeton du modèle est lisible par le bac à sable.",
+    "fix": "Utiliser un relais d'authentification.",
+}
+
+
+async def equipe_session():
+    session = new_building_session()
+    session["level"] = "equipe"
+    storage.save(session)
+    files = {p: c for p, c in demo_dossier_files("equipe").items() if p != tools.SERVER_MANAGED}
+    return session, [tool("write_file", {"path": p, "content": c}) for p, c in files.items()]
+
+
+async def test_review_blocking_finding_then_fix_then_done():
+    session, writes_ = await equipe_session()
+    fix = tool("write_file", {"path": "app/fix.py", "content": '"""Relais."""\n'})
+    script = [
+        msg(*writes_, finalize()),
+        msg(tool("report_review", {"findings": [BLOCKER]})),
+        msg(fix, finalize()),
+        CLEAN_REVIEW,
+    ]
+    client, s = await run(script, session)
+    assert s["phase"] == "done" and len(client.calls) == 4
+    assert client.calls[1]["tools"][0]["name"] == "report_review"
+    assert_alternates(s["build_messages"])
+    feedback = s["build_messages"][2]["content"]
+    assert (
+        feedback[0]["type"] == "tool_result" and "revue de sécurité a refusé" in feedback[-1]["text"].lower()
+    )
+    assert "relais d'authentification" in feedback[-1]["text"]
+    assert "Revue de sécurité…" in event_texts(s, "build")
+    assert "docs/revue-adverse.md" in [f["path"] for f in s["files"]]
+    report = (storage.out_dir(s["id"]) / "docs/revue-adverse.md").read_text(encoding="utf-8")
+    assert "Tour 1" in report and "Tour 2" in report and "bloquants subsistent" not in report
+    assert s["build_progress"]["review"] is None
+    assert s["build_tokens"] > 0
+
+
+async def test_review_disabled_keeps_behaviour(monkeypatch):
+    monkeypatch.setattr(config, "ADVERSARIAL_REVIEW", "off")
+    session, writes_ = await equipe_session()
+    client, s = await run([msg(*writes_, finalize())], session)
+    assert s["phase"] == "done" and len(client.calls) == 1
+    assert "docs/revue-adverse.md" not in [f["path"] for f in s["files"]]
+
+
+async def test_review_skipped_for_poc():
+    client, s = await run(full_script())
+    assert s["phase"] == "done" and len(client.calls) == 4
+
+
+async def test_review_rounds_are_capped(monkeypatch):
+    monkeypatch.setattr(config, "REVIEW_MAX_ROUNDS", 1)
+    session, writes_ = await equipe_session()
+    blocked = msg(tool("report_review", {"findings": [BLOCKER]}))
+    script = [msg(*writes_, finalize()), blocked, msg(finalize()), blocked]
+    client, s = await run(script, session)
+    assert s["phase"] == "done" and len(client.calls) == 4
+    report = (storage.out_dir(s["id"]) / "docs/revue-adverse.md").read_text(encoding="utf-8")
+    assert "bloquants subsistent" in report
+
+
+async def test_review_warning_only_does_not_block():
+    session, writes_ = await equipe_session()
+    warn = dict(BLOCKER, severity="warning")
+    client, s = await run(
+        [msg(*writes_, finalize()), msg(tool("report_review", {"findings": [warn]}))], session
+    )
+    assert s["phase"] == "done" and len(client.calls) == 2

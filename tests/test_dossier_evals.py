@@ -21,7 +21,10 @@ SUMMARY = {"resume": "ok", "a_completer_par_le_client": [], "commandes_deploieme
 def _build_script(level: str) -> list:
     """Un finalize prématuré (rejeté), puis tous les fichiers et un finalize accepté."""
     writes = [tool("write_file", {"path": p, "content": c}) for p, c in demo_dossier_files(level).items()]
-    return [msg(tool("finalize", SUMMARY)), msg(*writes, tool("finalize", SUMMARY))]
+    script = [msg(tool("finalize", SUMMARY)), msg(*writes, tool("finalize", SUMMARY))]
+    if level != "poc":  # revue adverse avant livraison (equipe, production)
+        script.append(msg(tool("report_review", {"findings": []})))
+    return script
 
 
 def _judge(note: int = 4):

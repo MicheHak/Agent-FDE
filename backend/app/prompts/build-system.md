@@ -100,6 +100,22 @@ Chaque schéma doit se lire comme un livrable de cabinet de conseil : la forme d
 - **Compose durci** pour `equipe` et `production` : pour chaque service, `cap_drop: [ALL]`, `security_opt: [no-new-privileges:true]`, `read_only: true` (écriture seulement sur volumes et `tmpfs`).
 - **Documentation alignée sur le code** : chaque événement de log cité en code inline dans `docs/08-runbook.md` existe tel quel comme chaîne dans `app/` ; valeurs d'API, noms et variables du README identiques au code.
 
+## Agent qui exécute du code ou lit du contenu non fiable
+
+S'applique dès que l'agent généré lance du code (sous-agent de code, commandes du dépôt cible) ou traite un contenu non fiable (tickets, e-mails, documents, pages web). Sinon, ignore cette section.
+
+1. **Deux domaines de confiance** : le processus qui détient les secrets n'exécute jamais de code non fiable, ne lance pas git et ne lit aucun fichier d'un arbre modifiable par ce code. Échange par artefact (patch, bundle) validé côté serveur.
+2. **Bac à sable éphémère par exécution** : uid, HOME et configuration neufs ; processus tués après chaque étape puis vérifiés absents ; rien de persistant inscriptible ; aucun accès entre exécutions.
+3. **Aucun secret dans le bac à sable**, jeton du modèle compris (relais d'authentification côté serveur) ; secrets par fichiers montés, pas par `env_file`. Aucune sortie brute du bac à sable (logs de tests, texte libre du modèle) n'est publiée vers un tiers (ticket, PR, chat) sans filtrage des secrets connus et de leurs variantes encodées.
+4. **Vérifier puis pousser exactement l'état vérifié** : pas de `git add -A` après la vérification.
+5. **Limites** : égress par liste d'autorisation ; `mem_limit`, `pids_limit`, cpu, disque pour chaque service qui exécute du code ; durée maximale couvrant toutes les étapes ; coupe-circuit sur erreurs d'infrastructure (une alerte, pas une par élément) ; nettoyage des ressources orphelines au redémarrage.
+6. **Sorties de modèle** : analysées sans regex à retour arrière (pas de `(a+)+`), entrées bornées.
+7. **CI et prévisualisations du dépôt cible** exécutent le code produit : documente fork sans secrets ou approbation requise.
+8. **Viabilité** : un préflight vérifie sur l'état de base du dépôt cible que les commandes de vérification, le réseau et les dépendances fonctionnent, avec préréglages par pile courante (Python, Node/Next.js/Vite). Les garde-fous ne rejettent pas les changements ordinaires (lockfile) ; un test de bout en bout bénin le prouve.
+9. **Preuves** : tests d'intégration en conteneur RÉELS pour toute promesse d'isolement (pas de mock d'uid ni de Popen) dans `tests/integration/` ou `scripts/` ; `docs/` contient une analyse des menaces avec risques résiduels honnêtes (jamais « aucun secret lisible » sans preuve). Le validateur vérifie V18 à V22.
+
+Pour `equipe` et `production`, une revue adverse relit le dossier après `finalize` ; corrige les constats bloquants qu'elle te renvoie, puis rappelle `finalize`.
+
 ## Plan du dossier
 
 Le plan du niveau du projet suit. Tous les fichiers listés sont obligatoires. Tu peux en ajouter si le projet le demande. Le fichier `docs/brief-valide.json` existe déjà : ne le modifie pas.

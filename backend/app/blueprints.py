@@ -8,6 +8,8 @@ from pathlib import Path
 
 import yaml
 
+from app import untrusted_rules
+
 _RESOURCE = Path(__file__).parent / "resources" / "blueprints.json"
 
 PROCESS_DOC = "docs/02-process-mapping.md"
@@ -584,6 +586,11 @@ _RULES = (
     _v15_runbook_events,
     _v16_risky_tools,
     _v17_diagram_grammar,
+    untrusted_rules.v18_resource_limits,
+    untrusted_rules.v19_sandbox_secrets,
+    untrusted_rules.v20_pinned_images,
+    untrusted_rules.v21_isolation_proofs,
+    untrusted_rules.v22_redos,
 )
 
 
