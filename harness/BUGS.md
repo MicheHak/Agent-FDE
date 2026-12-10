@@ -111,3 +111,7 @@
       AUDIT_VERDICT: RETOUCHES 1
       1. backend/app/blueprints.py:433-436 (`_v16_risky_tools`, branche `if kind:`) — quand une liste ne continue que par un antislash final (profondeur 0, hors YAML), la ligne suivante reste dans la liste précédente sans relire les clés : `claude -p --allowedTools "Read" \` suivi de `  --disallowedTools "Bash(curl:*) WebFetch"` signale à tort `Bash(curl:*)` comme outil autorisé, ce qui pousse à retirer curl des interdits — sur une ligne de continuation par antislash à profondeur 0, relire d'abord `_DENY_KEY` / `_ALLOW_KEY` et basculer sur la nouvelle clé si elle est présente (ou fermer la liste en cas de doute). Ajouter au test ces deux lignes de script shell → aucun signalement, et `claude -p \` / `--allowedTools "Bash(cat:*)" \` / `--disallowedTools "WebFetch"` → seule la ligne 2 est signalée.
 
+
+- [ ] **Review the rescue commit `21b5e26`** (session resume): committed by the
+      loop, tests green but task not reviewed — check against the evidence
+      that the work is really finished.
