@@ -162,6 +162,18 @@ Le serveur ajoute lui-même la ligne d'avancement (`*Découverte · niveau X · 
 
 **Effet mesuré** : `production` seul (`dossier-20261208-223020`), `proportionnalite` à 4 ; pas de mesure antérieure sur un dossier `production` complet, et `poc` et `equipe` non remesurés.
 
+### 2026-12-10 — `build-system.md` (évolution 10, diagrammes, hors specs gelées)
+
+**Constat** : les schémas du dossier sont des rectangles gris identiques (thème `neutral`) : on ne distingue ni l'agent, ni les décisions, ni les données, et il n'y a pas de légende.
+
+**Modification** : la consigne d'une ligne devient une section « Diagrammes ». Elle définit 12 styles (`start`, `finish`, `human`, `agent`, `service`, `decision`, `approval`, `db`, `doc`, `ext`, `io`, `wait`), chacun avec sa forme et ses lignes `classDef`, à recopier dans chaque flowchart. Elle fixe aussi trois types de flèches (`==>` chemin principal, `-->` secondaire, `-.->` asynchrone) et une ligne « **Légende** : » sous chaque flowchart. Elle ajoute le zoom : titre `#### Zoom : …`, puis bloc dont la 2e ligne est `%% zoom: ID` (au plus 1 en poc, 2 en equipe, 3 en production). Le process mapping n'a plus de `subgraph` par acteur : Mermaid empile les couloirs au lieu de les aligner, ce qui rendait le schéma illisible (testé en LR, TD et LR avec `direction TB`). L'acteur est porté par la forme et par le préfixe « Rôle : ». La description des fichiers process et architecture est alignée dans `resources/blueprints.json`.
+
+**Écart aux specs** : la règle **V17** est ajoutée au validateur, et `specs/07` (V13) n'est pas modifié. Dans `docs/02-process-mapping.md` et `docs/03-architecture.md`, chaque flowchart doit utiliser au moins un style, définir la couleur de chaque style de la grammaire qu'il emploie, ne pas utiliser de style inconnu, et être suivi d'une légende dans ses 2 premières lignes non vides. Dans tous les `.md`, un zoom est un flowchart qui vise une forme du dernier schéma principal. Messages : `<path>, diagramme <k> : aucune forme de la grammaire (:::agent, :::db…)` · `couleurs manquantes (classDef …)` · `style inconnu (…)` · `légende manquante sous le diagramme` · `zoom vers une forme absente (ID)` · `un zoom doit être un flowchart`.
+
+**Interface** : thème `base` ; couleurs de la grammaire ajoutées au rendu si le fichier ne les définit pas ; la légende écrite est remplacée par une légende dessinée à partir des formes et des traits présents ; chaque zoom devient un « + » cliquable (ou Entrée au clavier) qui ouvre le détail sous le schéma ; un zoom sans forme correspondante reste un schéma ordinaire. Un schéma large ne rétrécit pas sous 75 % : au-delà, il défile. Test : `tests/e2e/test_ui.py::test_diagram_legend_and_zoom`.
+
+**Effet** : non mesuré sur une construction réelle. À rejouer : `python evals/run_dossier_evals.py --levels poc` (X5 vérifie le rendu des diagrammes), en surveillant les rejets V17 et les tokens supplémentaires.
+
 ## Définition de fini
 
 Checklist de `specs/13-definition-of-done.md`, déroulée le 2026-12-08. Exécutions du jour : `ruff check .` et `ruff format --check .` propres ; `pytest -m "not e2e" --cov --cov-fail-under=80` vert (couverture 99 %) ; `pytest -m e2e` vert ; `docker compose build` réussi ; pile Compose démarrée en mode démo (`DOMAIN=:80`) puis supprimée avec ses volumes. Lignes dépendant du modèle réel actualisées après les étapes 10 à 12.

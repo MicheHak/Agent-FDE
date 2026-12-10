@@ -41,6 +41,15 @@ def mermaid(*lines):
     return "\n```mermaid\n" + "".join(f"{line}\n" for line in lines) + "```\n"
 
 
+AGENT_DEF = "  classDef agent fill:#f1ebfe,stroke:#7c3aed"
+LEGEND = "\n**Légende** : hexagone = action de l'agent.\n"
+
+
+def styled(kind="flowchart LR", *lines):
+    """Flowchart conforme à la grammaire (V17), suivi de sa légende."""
+    return mermaid(kind, '  A{{"Agir"}}:::agent --> B', *lines, AGENT_DEF) + LEGEND
+
+
 def cases(*ids):
     return "".join(json.dumps({"id": i, "input": "x", "expected_behavior": "y"}) + "\n" for i in ids)
 
@@ -67,12 +76,12 @@ def test_not_utf8(dossier):
 
 
 def test_v2_single_diagram(dossier):
-    put(dossier, PROCESS, "# P\n" + mermaid("flowchart LR", "  A --> B"))
+    put(dossier, PROCESS, "# P\n" + styled())
     assert errors(dossier) == [f"{PROCESS} doit contenir les diagrammes as-is et to-be en Mermaid"]
 
 
 def test_v3_no_sequence_diagram(dossier):
-    put(dossier, ARCHI, mermaid("flowchart TD", "A-->B") + mermaid("flowchart TD", "A-->B"))
+    put(dossier, ARCHI, styled("flowchart TD") + styled("flowchart TD"))
     assert errors(dossier) == [f"{ARCHI} doit contenir un schéma d'architecture et un diagramme de séquence"]
 
 
@@ -210,6 +219,47 @@ def test_v13_mermaid(dossier, lines, problem):
     assert errors(dossier) == [f"docs/extra.md, diagramme 2 : {problem}"]
 
 
+def test_v17_styled_diagram_with_zoom_is_valid(dossier):
+    zoom = styled("flowchart TD", "  %% zoom: A")
+    put(dossier, ARCHI, styled("flowchart TD") + zoom + mermaid("sequenceDiagram", "A->>B: x"))
+    assert errors(dossier) == []
+
+
+def flow(*lines):
+    return mermaid("flowchart TD", *lines)
+
+
+@pytest.mark.parametrize(
+    ("diagram", "problem"),
+    [
+        (flow("  A --> B") + LEGEND, "aucune forme de la grammaire (:::agent, :::db…)"),
+        (flow("  A{{x}}:::agent --> B[(y)]:::db", AGENT_DEF) + LEGEND, "couleurs manquantes (classDef db)"),
+        (flow("  A:::joli", "  class A agent", AGENT_DEF) + LEGEND, "style inconnu (joli)"),
+        (flow("  A:::agent", AGENT_DEF) + "\nTexte.\n", "légende manquante sous le diagramme"),
+    ],
+)
+def test_v17_grammar(dossier, diagram, problem):
+    put(dossier, ARCHI, diagram + mermaid("sequenceDiagram", "A->>B: x"))
+    assert errors(dossier) == [f"{ARCHI}, diagramme 1 : {problem}"]
+
+
+@pytest.mark.parametrize(
+    ("zoom", "problem"),
+    [
+        (["flowchart LR", "  %% zoom: Z", "  Q-->R"], "zoom vers une forme absente (Z)"),
+        (["sequenceDiagram", "  %% zoom: A", "  A->>B: x"], "un zoom doit être un flowchart"),
+    ],
+)
+def test_v17_zoom_in_any_markdown(dossier, zoom, problem):
+    put(dossier, "docs/extra.md", mermaid("flowchart LR", "  A --> B") + mermaid(*zoom))
+    assert errors(dossier) == [f"docs/extra.md, diagramme 2 : {problem}"]
+
+
+def test_v17_zoom_without_parent(dossier):
+    put(dossier, "docs/extra.md", mermaid("flowchart LR", "  %% zoom: A", "  A-->B"))
+    assert errors(dossier) == ["docs/extra.md, diagramme 1 : zoom vers une forme absente (A)"]
+
+
 def test_all_errors_in_rule_order(dossier):
     (dossier / "Makefile").unlink()
     put(dossier, "README.md", "# P\n")
@@ -317,7 +367,7 @@ def test_v16_multiline_deny_lists(equipe):
     )
     put(equipe, "app/sub.py", py)
     assert errors(equipe, "equipe") == []
-    put(equipe, "app/sub.py", 'x = 1\n')
+    put(equipe, "app/sub.py", "x = 1\n")
     put(equipe, "app/limits.env", "DISALLOWED_TOOLS=Bash(curl:*),WebFetch\n")
     assert errors(equipe, "equipe") == []
     put(equipe, "app/limits.env", "DISALLOWED_TOOLS=Bash(curl:*),\\\n  WebFetch\n")

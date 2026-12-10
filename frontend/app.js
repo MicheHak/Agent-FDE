@@ -428,26 +428,236 @@ function md(text, breaks = false) {
   return DOMPurify.sanitize(marked.parse(text));
 }
 
+// Grammaire des diagrammes : mêmes styles et couleurs que la section « Diagrammes » de build-system.md.
+const DIAGRAM_KINDS = {
+  start: ["Début", "#e7f6ec", "#1f8a4c", "pill"],
+  finish: ["Fin", "#eceff3", "#3f4650", "pill"],
+  human: ["Action humaine", "#e8f1fd", "#2563eb", "round"],
+  agent: ["Action de l'agent IA", "#f1ebfe", "#7c3aed", "hex"],
+  service: ["Composant / service", "#ffffff", "#334155", "rect"],
+  decision: ["Décision", "#fff6d6", "#b7791f", "diamond"],
+  approval: ["Validation humaine", "#ffead5", "#ea580c", "diamond"],
+  db: ["Base de données", "#e3f5ef", "#0f766e", "cyl"],
+  doc: ["Document", "#f8fafc", "#64748b", "doc"],
+  ext: ["Système externe", "#e9ecf1", "#1e293b", "ext"],
+  io: ["Entrée / sortie", "#e6f4fc", "#0284c7", "io"],
+  wait: ["Attente / délai", "#f4f4f5", "#71717a", "delay"],
+};
+const DIAGRAM_LINKS = [
+  ["thick", /==/, "Chemin principal"],
+  ["plain", /--[^.]/, "Flux secondaire"],
+  ["dot", /-\./, "Asynchrone / notification"],
+];
+const ZOOM_LINE = /^\s*%%\s*zoom:\s*([A-Za-z_]\w*)\s*$/m;
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function classDef(kind) {
+  const [, fill, stroke] = DIAGRAM_KINDS[kind];
+  const width = kind === "agent" || kind === "approval" ? 2 : 1.5;
+  return `classDef ${kind} fill:${fill},stroke:${stroke},stroke-width:${width}px,color:#111${kind === "wait" ? ",stroke-dasharray:4 3" : ""}`;
+}
+
+function usedKinds(src) {
+  return Object.keys(DIAGRAM_KINDS).filter((k) => new RegExp(`:::\\s*${k}\\b|^\\s*class\\s.+\\s${k}\\s*;?\\s*$`, "m").test(src));
+}
+
+// Couleurs de la grammaire pour un flowchart qui ne les définit pas lui-même.
+function withDiagramStyles(src) {
+  if (!/^\s*(flowchart|graph)\b/.test(src)) return src;
+  const missing = usedKinds(src).filter((k) => !new RegExp(`^\\s*classDef\\s+${k}\\b`, "m").test(src));
+  return missing.length ? `${src.trimEnd()}\n${missing.map((k) => `  ${classDef(k)}`).join("\n")}\n` : src;
+}
+
+function glyph(markup) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 34 22");
+  svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = markup; // balisage fixe, aucune donnée du dossier
+  return svg;
+}
+
+function kindGlyph(kind) {
+  const [, fill, stroke, shape] = DIAGRAM_KINDS[kind];
+  const a = `fill="${fill}" stroke="${stroke}" stroke-width="1.6"`;
+  return glyph({
+    pill: `<rect x="2" y="3" width="30" height="16" rx="8" ${a}/>`,
+    round: `<rect x="2" y="3" width="30" height="16" rx="4" ${a}/>`,
+    rect: `<rect x="2" y="3" width="30" height="16" ${a}/>`,
+    hex: `<polygon points="7,3 27,3 32,11 27,19 7,19 2,11" ${a}/>`,
+    diamond: `<polygon points="17,1 32,11 17,21 2,11" ${a}/>`,
+    cyl: `<path d="M6 5v12c0 2.5 22 2.5 22 0V5" ${a}/><ellipse cx="17" cy="5" rx="11" ry="3" ${a}/>`,
+    doc: `<path d="M3 3h28v14c-7-4-14 4-28 0z" ${a}/>`,
+    ext: `<rect x="2" y="3" width="30" height="16" ${a}/><path d="M6 3v16M28 3v16" stroke="${stroke}" stroke-width="1.6"/>`,
+    io: `<polygon points="7,3 32,3 27,19 2,19" ${a}/>`,
+    delay: `<path d="M2 3h20a8 8 0 0 1 0 16H2z" ${a}/>`,
+  }[shape]);
+}
+
+function linkGlyph(kind) {
+  const width = kind === "thick" ? 3.2 : 1.6;
+  const dash = kind === "dot" ? ' stroke-dasharray="3 3"' : "";
+  return glyph(`<line x1="2" y1="11" x2="26" y2="11" stroke="#475569" stroke-width="${width}"${dash}/><polygon points="25,6 33,11 25,16" fill="#475569"/>`);
+}
+
+// Légende construite à partir des styles et des traits réellement présents dans le schéma.
+function diagramLegend(src, zoomable) {
+  const items = usedKinds(src).map((k) => [kindGlyph(k), DIAGRAM_KINDS[k][0]]);
+  const body = src.split("\n").slice(1).filter((line) => !line.trim().startsWith("%%") && !/^\s*(classDef|class|style|linkStyle)\s/.test(line));
+  for (const [kind, re, label] of DIAGRAM_LINKS) if (body.some((line) => re.test(line))) items.push([linkGlyph(kind), label]);
+  if (/^\s*subgraph\b/m.test(src)) items.push([glyph('<rect x="1" y="2" width="32" height="18" rx="3" fill="#f7f8fa" stroke="#d4d9e0"/>'), "Cadre = périmètre"]);
+  if (zoomable) items.push([glyph('<circle cx="17" cy="11" r="8" style="fill:var(--accent)"/><path d="M13 11h8M17 7v8" stroke="#fff" stroke-width="2"/>'), "Cliquer pour le détail"]);
+  if (!items.length) return null;
+  const legend = el("div", "diagram-legend");
+  legend.append(el("strong", "", "Légende"));
+  for (const [svg, label] of items) {
+    const item = el("span");
+    item.append(svg, el("span", "", label));
+    legend.append(item);
+  }
+  return legend;
+}
+
+const DIAGRAM_CONFIG = {
+  startOnLoad: false,
+  securityLevel: "strict",
+  theme: "base",
+  themeVariables: {
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+    fontSize: "14px",
+    primaryColor: "#ffffff",
+    primaryBorderColor: "#334155",
+    primaryTextColor: "#111111",
+    lineColor: "#475569",
+    clusterBkg: "#f7f8fa",
+    clusterBorder: "#d4d9e0",
+    edgeLabelBackground: "#ffffff",
+  },
+  flowchart: { curve: "basis", nodeSpacing: 34, rankSpacing: 48, padding: 12, wrappingWidth: 170 },
+};
+
 let mermaidCount = 0;
 
-async function renderMermaidIn(element) {
-  for (const code of element.querySelectorAll("pre > code.language-mermaid")) {
-    const id = `mermaid-${++mermaidCount}`;
-    const pre = code.parentElement;
-    try {
-      const { svg } = await mermaid.render(id, code.textContent);
-      // Mermaid assainit lui-même sa sortie (securityLevel « strict »).
-      const figure = el("div", "diagram");
-      const doc = new DOMParser().parseFromString(svg, "text/html");
-      figure.append(...doc.body.childNodes);
-      pre.replaceWith(figure);
-    } catch {
-      document.getElementById(`d${id}`)?.remove();
-      pre.after(el("div", "alert", "Diagramme non affichable"));
-    }
+async function drawDiagram(src) {
+  const id = `mermaid-${++mermaidCount}`;
+  try {
+    const { svg } = await mermaid.render(id, withDiagramStyles(src));
+    // Mermaid assainit lui-même sa sortie (securityLevel « strict »).
+    const figure = el("div", "diagram");
+    const doc = new DOMParser().parseFromString(svg, "text/html");
+    figure.append(...doc.body.childNodes);
+    return { id, figure };
+  } catch {
+    document.getElementById(`d${id}`)?.remove();
+    return null;
   }
 }
 
+// Un schéma large ne rétrécit pas sous 75 % de sa taille : au-delà, il défile horizontalement.
+function fitDiagram(figure) {
+  const svg = figure.querySelector("svg");
+  const natural = parseFloat(svg?.style.maxWidth) || 0;
+  if (natural > figure.clientWidth) svg.style.minWidth = `${Math.round(natural * 0.75)}px`;
+}
+
+function startsWith(node, tags, text) {
+  return node && tags.includes(node.tagName) && node.textContent.trim().replace(/^[*_\s]+/, "").startsWith(text);
+}
+
+// La légende écrite dans le fichier est remplacée par la légende dessinée.
+function takeLegend(pre) {
+  const next = pre.nextElementSibling;
+  if (startsWith(next, ["P"], "Légende")) next.remove();
+}
+
+function addZoomBadge(node) {
+  const box = node.getBBox();
+  const badge = document.createElementNS(SVG_NS, "g");
+  badge.setAttribute("class", "zoom-badge");
+  badge.setAttribute("transform", `translate(${box.x + box.width - 6},${box.y + 6})`);
+  // Styles en ligne : la feuille de style de Mermaid, propre au schéma, l'emporterait sur une classe.
+  badge.innerHTML =
+    '<circle r="10" style="fill:var(--accent);stroke:#fff;stroke-width:2px"/>' +
+    '<path d="M-4.5 0h9M0 -4.5v9" style="fill:none;stroke:#fff;stroke-width:2.2px"/>';
+  node.append(badge);
+}
+
+// Rend la forme `target` du schéma parent cliquable ; son détail s'ouvre sous le schéma.
+function attachZoom(parent, target, src) {
+  const re = new RegExp(`^${parent.id}-flowchart-${target}-\\d+$`);
+  const node = [...parent.figure.querySelectorAll("g.node")].find((g) => re.test(g.id));
+  if (!node) return false;
+  const name = node.textContent.trim();
+  node.classList.add("zoomable");
+  node.setAttribute("tabindex", "0");
+  node.setAttribute("role", "button");
+  node.setAttribute("aria-label", `Voir le détail : ${name}`);
+  addZoomBadge(node);
+  const open = async () => {
+    parent.figure.querySelectorAll("g.zoomable.on").forEach((g) => g.classList.remove("on"));
+    node.classList.add("on");
+    const panel = el("div", "diagram-zoom");
+    const head = el("div", "diagram-zoom-head");
+    const close = el("button", "btn", "Fermer");
+    close.type = "button";
+    close.addEventListener("click", () => {
+      panel.remove();
+      node.classList.remove("on");
+      node.focus();
+    });
+    head.append(el("strong", "", `Zoom : ${name}`), close);
+    const detail = await drawDiagram(src);
+    panel.append(head, detail ? detail.figure : el("div", "alert", "Diagramme non affichable"));
+    if (detail) panel.append(diagramLegend(src, false) || "");
+    parent.panel.replaceChildren(panel);
+    if (detail) fitDiagram(detail.figure);
+    panel.scrollIntoView({ block: "nearest" });
+  };
+  node.addEventListener("click", open);
+  node.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      open();
+    }
+  });
+  return true;
+}
+
+async function renderMermaidIn(element) {
+  let parent = null; // dernier schéma principal rendu, cible des zooms qui le suivent
+  for (const code of element.querySelectorAll("pre > code.language-mermaid")) {
+    const pre = code.parentElement;
+    const src = code.textContent;
+    const target = ZOOM_LINE.exec(src)?.[1];
+    if (target && parent && attachZoom(parent, target, src)) {
+      if (startsWith(pre.previousElementSibling, ["H1", "H2", "H3", "H4", "H5", "H6"], "Zoom")) pre.previousElementSibling.remove();
+      takeLegend(pre);
+      pre.remove();
+      parent.refreshLegend();
+      continue;
+    }
+    const drawn = await drawDiagram(src);
+    if (!drawn) {
+      pre.after(el("div", "alert", "Diagramme non affichable"));
+      if (!target) parent = null;
+      continue;
+    }
+    takeLegend(pre);
+    const wrap = el("div", "diagram-block");
+    const panel = el("div");
+    let legend = diagramLegend(src, false);
+    wrap.append(drawn.figure, legend || "", panel);
+    pre.replaceWith(wrap);
+    fitDiagram(drawn.figure);
+    if (target) continue; // zoom sans forme correspondante : schéma ordinaire
+    parent = { ...drawn, panel };
+    parent.refreshLegend = () => {
+      const next = diagramLegend(src, true);
+      if (legend) legend.replaceWith(next);
+      else drawn.figure.after(next);
+      legend = next;
+    };
+  }
+}
 // --- actions ---
 
 let previewOrigin = null;
@@ -844,7 +1054,7 @@ function bindEvents() {
 }
 
 async function init() {
-  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "neutral" });
+  mermaid.initialize(DIAGRAM_CONFIG);
   bindEvents();
   state.token = localStorage.getItem("fde_token") || "";
   renderAll();

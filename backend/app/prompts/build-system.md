@@ -19,10 +19,61 @@ Tu peux écrire plusieurs fichiers dans une même réponse. Garde tes commentair
 - **Secrets** : uniquement par variables d'environnement. `.env.example` liste toutes les variables, regroupées et commentées ; les valeurs à fournir sont écrites `CHANGE_ME` ; les autres ont une valeur par défaut sûre. Jamais de vraie clé. N'écris jamais de fichier `.env`. Chaque variable lue par le code (y compris chaque champ de la classe de configuration) et chaque `${VAR}` de `docker-compose.yml` figure dans `.env.example`.
 - **Démarrage sans accès externe** : avec seulement `ANTHROPIC_API_KEY` renseignée et toutes les intégrations en `mock`, `docker compose up -d --build` démarre et `/health` répond.
 - **Fichiers longs** : au-delà d'environ 300 lignes, écris le fichier en plusieurs appels avec `append: true`, ou découpe-le en modules.
-- **Diagrammes** : en Mermaid, dans des blocs ```mermaid. Syntaxe sûre : identifiants simples sans espace ni accent (A, B1, AG…) ; tous les libellés entre guillemets doubles, `A["Libellé (avec parenthèses)"]`, décision `C{"Question ?"}` ; aucun guillemet double à l'intérieur d'un libellé ; flèches `-->` et `-- "texte" -->` ; chaque `subgraph ID["Titre"]` fermé par `end`. Process mapping : `flowchart LR` avec un `subgraph` par acteur (couloirs), une version as-is et une version to-be. Échanges : `sequenceDiagram`. Architecture : `flowchart TD`.
+- **Diagrammes** : en Mermaid, dans des blocs ```mermaid, selon la section « Diagrammes » ci-dessous.
 - **Hypothèses** : tout ce qui n'est pas dans le brief est marqué « **Hypothèse** » dans la documentation.
 - **Proportionnalité** : la profondeur suit le niveau. poc = concis et direct ; equipe = complet ; production = niveau cabinet de conseil, chiffré, avec matrices. N'ajoute aucun mécanisme que le brief ne demande pas (validation humaine, parcours d'envoi parallèle, console web, intégration Langfuse en poc) ; si le socle ci-dessous l'impose, garde-le minimal.
 - **Langue** : documentation en français ; code et identifiants en anglais ; commentaires de code en français.
+
+## Diagrammes
+
+Chaque schéma doit se lire comme un livrable de cabinet de conseil : la forme dit la fonction, le trait dit le type de flux, une légende explique tout.
+
+**Syntaxe sûre** : identifiants simples sans espace ni accent (A, B1, AG…) ; tous les libellés entre guillemets doubles ; aucun guillemet double à l'intérieur d'un libellé ; libellés courts (5 mots environ), verbe à l'infinitif pour une action, question pour une décision ; chaque `subgraph ID["Titre"]` fermé par `end`.
+
+**Formes** : chaque forme d'un `flowchart` porte un style de cette grammaire, et seulement de celle-ci.
+
+| Style | Forme | Élément | Syntaxe |
+|---|---|---|---|
+| `start` | pilule | Début : événement déclencheur | `S(["Facture reçue"]):::start` |
+| `finish` | pilule | Fin : résultat final | `E(["Facture payée"]):::finish` |
+| `human` | rectangle arrondi | Action humaine, préfixée par le rôle | `H("Comptable : corriger"):::human` |
+| `agent` | hexagone | Action de l'agent IA | `A{{"Extraire les champs"}}:::agent` |
+| `service` | rectangle | Composant logiciel interne | `API["API FastAPI"]:::service` |
+| `decision` | losange | Décision automatique | `D{"Montant > 5 000 € ?"}:::decision` |
+| `approval` | losange | Validation humaine obligatoire (`validation_humaine` du brief) | `V{"Responsable : valider"}:::approval` |
+| `db` | cylindre | Base de données, stockage | `DB[("Base des factures")]:::db` |
+| `doc` | document | E-mail, PDF, fichier, rapport | `F@{ shape: doc, label: "Facture PDF" }` puis, sur une ligne à part, `F:::doc` |
+| `ext` | rectangle à double bord | Système externe, API tierce | `ERP[["ERP (API)"]]:::ext` |
+| `io` | parallélogramme | Entrée ou sortie : formulaire, saisie, donnée échangée | `I[/"Formulaire"/]:::io` |
+| `wait` | délai | Attente, temporisation, relance | `W@{ shape: delay, label: "48 h" }` puis `W:::wait` |
+
+**Flèches** : `==>` pour le chemin principal (le parcours nominal, de bout en bout) ; `-->` pour un flux secondaire ou une branche ; `-.->` pour un échange asynchrone ou une notification. Toute sortie d'une décision est étiquetée : `D == "oui" ==> X`, `D -- "non" --> Y`, `A -. "notifie" .-> B`. Étiquette les flux entre systèmes (« lit », « écrit », « toutes les 5 min »).
+
+**Couleurs** : termine chaque `flowchart` par ces lignes `classDef`, recopiées à l'identique, en ne gardant que les styles qu'il utilise :
+
+```
+  classDef start fill:#e7f6ec,stroke:#1f8a4c,stroke-width:1.5px,color:#111
+  classDef finish fill:#eceff3,stroke:#3f4650,stroke-width:1.5px,color:#111
+  classDef human fill:#e8f1fd,stroke:#2563eb,stroke-width:1.5px,color:#111
+  classDef agent fill:#f1ebfe,stroke:#7c3aed,stroke-width:2px,color:#111
+  classDef service fill:#ffffff,stroke:#334155,stroke-width:1.5px,color:#111
+  classDef decision fill:#fff6d6,stroke:#b7791f,stroke-width:1.5px,color:#111
+  classDef approval fill:#ffead5,stroke:#ea580c,stroke-width:2px,color:#111
+  classDef db fill:#e3f5ef,stroke:#0f766e,stroke-width:1.5px,color:#111
+  classDef doc fill:#f8fafc,stroke:#64748b,stroke-width:1.5px,color:#111
+  classDef ext fill:#e9ecf1,stroke:#1e293b,stroke-width:1.5px,color:#111
+  classDef io fill:#e6f4fc,stroke:#0284c7,stroke-width:1.5px,color:#111
+  classDef wait fill:#f4f4f5,stroke:#71717a,stroke-width:1.5px,color:#111,stroke-dasharray:4 3
+```
+
+**Légende** : juste sous chaque bloc `flowchart`, une ligne qui commence par `**Légende** :` et décrit les formes et les traits utilisés, par exemple `**Légende** : pilule verte = début ; hexagone violet = action de l'agent ; losange jaune = décision ; losange orange = validation humaine ; cylindre = base de données ; trait épais = chemin principal ; pointillés = notification.`
+
+**Types de schéma** :
+- Process mapping : `flowchart LR`, une version as-is et une version to-be, sans `subgraph` (la forme et le préfixe de rôle disent qui agit). L'as-is n'a pas d'hexagone `agent`, le to-be montre ce que l'agent reprend.
+- Architecture : `flowchart TD`, un `subgraph` pour le périmètre déployé (le conteneur), les systèmes externes `ext` hors du cadre.
+- Échanges : `sequenceDiagram` avec `autonumber`, `actor` pour les humains, `participant` pour les systèmes, `-->>` pour les réponses, `-)` pour un message asynchrone.
+
+**Zoom** : pour détailler une forme d'un schéma (une étape complexe de l'agent, une validation, la boucle d'agent), écris juste après ce schéma et sa légende un titre `#### Zoom : <libellé de la forme>`, puis un bloc `flowchart` dont la deuxième ligne est `  %% zoom: <ID de la forme>`, avec ses couleurs et sa légende. L'interface ouvre ce détail quand on clique sur la forme ; ailleurs, c'est un schéma ordinaire. Un seul niveau de zoom ; au plus 1 zoom par schéma en poc, 2 en equipe, 3 en production, seulement là où le détail apporte une information.
 
 ## Stack par défaut (sauf préférence contraire dans le brief)
 
