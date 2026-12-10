@@ -453,3 +453,18 @@ async def test_review_fix_not_reread_for_budget_is_reported(monkeypatch):
     report = review_report(s)
     assert "Tour 1" in report and "corrections n'ont pas été relues faute de budget" in report
     assert any("faute de budget" in t for t in event_texts(s, "note"))
+
+
+async def test_review_blocking_over_budget_still_delivers(monkeypatch):
+    monkeypatch.setattr(config, "MAX_BUILD_TOKENS_TOTAL", 10_000)
+    session, writes_ = await equipe_session()
+    script = [
+        msg(*writes_, finalize()),
+        costly(msg(tool("report_review", {"findings": [BLOCKER]})), 20_000),
+    ]
+    client, s = await run(script, session)
+    assert s["phase"] == "done" and len(client.calls) == 2
+    report = review_report(s)
+    assert BLOCKER["description"] in report
+    assert "constats bloquants subsistent faute de budget" in report
+    assert any("subsistent faute de budget" in t for t in event_texts(s, "note"))

@@ -53,3 +53,4 @@
 - Vérification finale : toutes cases cochées, suite 100 %, ruff ok, couverture 98 %, specs/ intact ; status COMPLETE.
 - F11 : V18–V22 (untrusted_rules.py), revue adverse (review.py, ADVERSARIAL_REVIEW), section prompt, +tests ; suite verte, ruff ok.
 - F11 retouches d'examen (4/4) : revue inexploitable relancée puis signalée, revue sautée faute de budget signalée, détection SDK/.sh sans faux positif scripts/, V22 ignore les séparateurs obligatoires ; suite verte, ruff ok.
+- F11 retouches d'examen (2/2) : V22 accepte les séparateurs \n/\t/\r ; revue bloquante qui dépasse le budget : dossier livré et signalé ; suite verte, ruff ok.

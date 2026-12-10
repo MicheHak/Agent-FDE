@@ -214,6 +214,10 @@ def _re_patterns(tree: ast.AST) -> list[tuple[int, str]]:
     return found
 
 
+# Échappements alphanumériques qui désignent un seul caractère littéral.
+_LITERAL_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "f": "\f", "v": "\v"}
+
+
 def _has_separator(group: str) -> bool:
     """Vrai si le groupe répété impose un littéral qu'aucun de ses éléments quantifiés ne consomme.
 
@@ -228,8 +232,11 @@ def _has_separator(group: str) -> bool:
             quantified.append(atom)
         elif len(atom) == 1 and atom not in ".^$":
             literals.append(atom)
-        elif len(atom) == 2 and atom[0] == "\\" and not atom[1].isalnum():
-            literals.append(atom[1])
+        elif len(atom) == 2 and atom[0] == "\\":
+            if atom[1] in _LITERAL_ESCAPES:
+                literals.append(_LITERAL_ESCAPES[atom[1]])
+            elif not atom[1].isalnum():
+                literals.append(atom[1])
     try:
         return any(not any(re.fullmatch(q, c, re.S) for q in quantified) for c in literals)
     except re.error:

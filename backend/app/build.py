@@ -340,10 +340,15 @@ async def _review_round(session: dict, rounds: list[list[dict] | None]) -> bool:
         _touch(session, review=None)
     rounds.append(findings)
     blockers = review.blocking(findings or [])
-    todo = bool(blockers) and len(rounds) <= config.REVIEW_MAX_ROUNDS
-    review.write_report(session, rounds, remaining=bool(blockers) and not todo)
+    # La revue elle-même a pu épuiser le budget : plus de correction possible, on livre en le disant.
+    broke = bool(blockers) and session["build_tokens"] > config.MAX_BUILD_TOKENS_TOTAL
+    todo = bool(blockers) and not broke and len(rounds) <= config.REVIEW_MAX_ROUNDS
+    note = review.NOT_FIXED if broke else ""
+    review.write_report(session, rounds, remaining=bool(blockers) and not todo, note=note)
     if findings is None:
         storage.add_event(session, "note", review.NOT_CONCLUDED)
+    if note:
+        storage.add_event(session, "note", note)
     if todo:
         # Le dernier message est le `user` des tool_result : le texte vient après, sans 2e message user.
         session["build_messages"][-1]["content"].append({"type": "text", "text": review.feedback(findings)})

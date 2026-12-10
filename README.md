@@ -63,7 +63,7 @@ Les variables se règlent dans `.env`. Après un changement : `docker compose up
 | `BUILD_MAX_TOKENS` | `16000` | Sortie maximale par appel en construction |
 | `MAX_BUILD_TURNS` | `90` | Tours maximum d'une construction |
 | `MAX_BUILD_TOKENS_TOTAL` | `2000000` | Budget de tokens non mis en cache par construction |
-| `ADVERSARIAL_REVIEW` | `on` | Revue adverse avant livraison (niveaux `equipe` et `production`) : un second appel du modèle relit le dossier comme un attaquant et comme un utilisateur ; `off` la désactive. Coût : un appel (dossier entier en entrée) par tour de revue, compté dans `MAX_BUILD_TOKENS_TOTAL`. Une réponse inexploitable est relancée une fois ; si la revue n'aboutit pas ou si le budget est épuisé, le dossier est livré et le rapport le dit |
+| `ADVERSARIAL_REVIEW` | `on` | Revue adverse avant livraison (niveaux `equipe` et `production`) : un second appel du modèle relit le dossier comme un attaquant et comme un utilisateur ; `off` la désactive. Coût : un appel (dossier entier en entrée) par tour de revue, compté dans `MAX_BUILD_TOKENS_TOTAL`. Une réponse inexploitable est relancée une fois ; si la revue n'aboutit pas ou si le budget est épuisé (y compris par la revue elle-même, constats bloquants non corrigés), le dossier est livré et le rapport le dit |
 | `REVIEW_MAX_ROUNDS` | `2` | Nombre maximal de corrections demandées par la revue ; le rapport est joint au dossier (`docs/revue-adverse.md`) |
 | `MAX_CONCURRENT_BUILDS` | `2` | Constructions simultanées |
 | `MAX_FILES` | `150` | Fichiers maximum par dossier |

@@ -192,6 +192,9 @@ def redos(pattern):
         r"(?:/\w+)+",
         r"^[a-z]+(_[a-z]+)*$",
         r"(?:,\s*\d+)*",
+        r"^(?:\n[^\n]+)*$",
+        r"^(?:\n\d+)*$",
+        r"^(?:\t\w+)*$",
     ],
 )
 def test_v22_separateur_obligatoire_sans_alerte(pattern):
@@ -208,6 +211,7 @@ def test_v22_separateur_obligatoire_sans_alerte(pattern):
         r"(?:-?\d+)+",
         r"(?:a+|-\d+)+",
         r"(?:/\w+)+(a+)+",
+        r"(?:\n\s+)+",
     ],
 )
 def test_v22_motif_exponentiel_signale(pattern):
