@@ -20,10 +20,22 @@ _SPAWN = re.compile(
 )
 # ... qui exécute un sous-agent de code ou des commandes du dépôt cible.
 _TARGET_COMMAND = re.compile(
-    r"claude_agent_sdk|ClaudeSDKClient|claude-code|[\"']claude[\"']|\bclaude -p\b"
+    r"claude-code|[\"']claude[\"']|\bclaude -p\b"
     r"|git (?:clone|checkout|push|apply)|[\"']git[\"']"
     r"|npm (?:ci|install|test|run)|[\"']npm[\"']|pnpm|yarn|pytest|cargo test|go test"
 )
+# L'usage du SDK de sous-agent suffit : il lance lui-même les processus.
+_SUBAGENT_SDK = re.compile(
+    r"^\s*(?:from|import)\s+claude_(?:agent|code)_sdk\b|\bClaudeSDKClient\b"
+    r"|(?:from|require\()\s*[\"']@anthropic-ai/claude-(?:agent-sdk|code)[\"']",
+    re.M,
+)
+# Signal fort : un sous-agent, ou du code venu d'ailleurs (dépôt cloné, patch appliqué).
+_UNTRUSTED_COMMAND = re.compile(
+    r"\bclaude\s+(?:-p|--print|--dangerously-skip-permissions)\b|[\"']claude[\"']"
+    r"|\bgit\s+(?:clone|apply)\b|[\"']git[\"'],\s*[\"'](?:clone|apply)[\"']"
+)
+_SHELL_COMMENT = re.compile(r"^\s*#.*$", re.M)
 _EXEC_SERVICE_NAME = re.compile(
     r"sandbox|runner|executor|sous-?agent|subagent|jail|claude|code-?worker", re.I
 )
@@ -37,16 +49,29 @@ _RE_CALL = re.compile(r"^(?:re\.)?(?:compile|search|match|fullmatch|findall|find
 _MODEL_HINT = re.compile(r"anthropic|claude|llm|completion|model_output|\.content\b", re.I)
 # Quantificateur imbriqué : un groupe qui finit par + ou * et est lui-même répété.
 _NESTED_QUANTIFIER = re.compile(r"\((?:[^()\\]|\\.)*[+*]\??\)(?:[+*]|\{\d+,\d*\})")
+# Un élément de regex (échappement, classe ou caractère) et son quantificateur éventuel.
+_ATOM = re.compile(r"(\\.|\[\^?\]?(?:\\.|[^\]\\])*\]|.)((?:[+*?]|\{\d*,?\d*\})\??)?", re.S)
 
 
 def _readable(files: Files, suffix: str | tuple[str, ...] = "") -> list[tuple[str, str]]:
     return [(p, t) for p, t in files.items() if t is not None and p.endswith(suffix)]
 
 
+def _runs_untrusted_code(path: str, text: str) -> bool:
+    if path.endswith(".sh"):
+        # Un script shell lance ses commandes directement : pas de motif de sous-processus.
+        return bool(_UNTRUSTED_COMMAND.search(_SHELL_COMMENT.sub("", text)))
+    if _SUBAGENT_SDK.search(text):
+        return True
+    # Sous scripts/ (outils de développement), lancer les tests du dossier ne compte pas.
+    command = _UNTRUSTED_COMMAND if path.startswith("scripts/") else _TARGET_COMMAND
+    return bool(_SPAWN.search(text) and command.search(text))
+
+
 def executes_code(files: Files) -> bool:
-    """Vrai si un fichier de code lance des sous-processus visant un sous-agent ou le dépôt cible."""
+    """Vrai si un fichier de code pilote un sous-agent ou exécute des commandes du dépôt cible."""
     return any(
-        _SPAWN.search(text) and _TARGET_COMMAND.search(text)
+        _runs_untrusted_code(path, text)
         for path, text in _readable(files, _CODE_SUFFIXES)
         if not path.startswith(("tests/", "evals/"))
     )
@@ -189,6 +214,32 @@ def _re_patterns(tree: ast.AST) -> list[tuple[int, str]]:
     return found
 
 
+def _has_separator(group: str) -> bool:
+    """Vrai si le groupe répété impose un littéral qu'aucun de ses éléments quantifiés ne consomme.
+
+    Ce séparateur fixe la frontière entre deux répétitions : pas d'explosion (`(?:-[a-z]+)*`).
+    """
+    body = re.sub(r"^\?(?::|P<\w+>)", "", group[1 : group.rfind(")")])
+    literals, quantified = [], []
+    for atom, quantifier in _ATOM.findall(body):
+        if atom == "|":
+            return False  # alternative : aucun littéral n'est obligatoire
+        if quantifier:
+            quantified.append(atom)
+        elif len(atom) == 1 and atom not in ".^$":
+            literals.append(atom)
+        elif len(atom) == 2 and atom[0] == "\\" and not atom[1].isalnum():
+            literals.append(atom[1])
+    try:
+        return any(not any(re.fullmatch(q, c, re.S) for q in quantified) for c in literals)
+    except re.error:
+        return False
+
+
+def _exponential(pattern: str) -> bool:
+    return any(not _has_separator(m.group(0)) for m in _NESTED_QUANTIFIER.finditer(pattern))
+
+
 def v22_redos(files: Files, level: str) -> list[str]:
     """Quantificateurs imbriqués (`(a+)+`) dans un fichier Python qui traite des sorties de modèle."""
     errors = []
@@ -204,6 +255,6 @@ def v22_redos(files: Files, level: str) -> list[str]:
             "exponentiel sur une sortie de modèle (ReDoS) : réécris-le sans retour arrière "
             "(découpage de chaîne, analyseur) et borne la taille de l'entrée"
             for line, pattern in _re_patterns(tree)
-            if _NESTED_QUANTIFIER.search(pattern)
+            if _exponential(pattern)
         ]
     return errors

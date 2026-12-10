@@ -15,6 +15,10 @@ MAX_TOTAL_CHARS = 400_000
 MAX_FINDINGS = 12
 MAX_FIELD_CHARS = 600
 REVIEW_LABEL = "Revue de sécurité…"
+REVIEW_ATTEMPTS = 2
+NOT_CONCLUDED = "La revue n'a pas abouti (réponse inexploitable du modèle) : dossier non relu."
+NO_BUDGET = "La revue n'a pas eu lieu faute de budget de tokens : dossier non relu."
+FIX_NOT_REREAD = "Les corrections n'ont pas été relues faute de budget de tokens."
 _OFF = {"0", "off", "false", "non", "no", "desactive"}
 
 
@@ -45,16 +49,21 @@ def _clean(value: Any, limit: int = MAX_FIELD_CHARS) -> str:
     return " ".join(str(value or "").split())[:limit]
 
 
-def parse_findings(content: list[dict]) -> list[dict]:
-    """Constats valides du premier appel `report_review` ; tolère les entrées mal formées."""
+def parse_findings(content: list[dict]) -> list[dict] | None:
+    """Constats du premier appel `report_review` ; None si la réponse est inexploitable.
+
+    Une liste vide veut dire « rien à signaler » ; les entrées mal formées sont ignorées.
+    """
     for block in content:
         if block.get("type") == "tool_use" and block.get("name") == "report_review":
             raw = block["input"].get("findings") if isinstance(block["input"], dict) else None
             break
     else:
-        return []
+        return None
+    if not isinstance(raw, list):
+        return None
     findings = []
-    for item in (raw if isinstance(raw, list) else [])[:MAX_FINDINGS]:
+    for item in raw[:MAX_FINDINGS]:
         if not isinstance(item, dict) or not item.get("description"):
             continue
         point = item.get("point")
@@ -68,14 +77,14 @@ def parse_findings(content: list[dict]) -> list[dict]:
                 "fix": _clean(item.get("fix")),
             }
         )
-    return findings
+    return None if raw and not findings else findings
 
 
 def blocking(findings: list[dict]) -> list[dict]:
     return [f for f in findings if f["severity"] == "blocking"]
 
 
-def render_report(rounds: list[list[dict]], remaining: bool) -> str:
+def render_report(rounds: list[list[dict] | None], remaining: bool, note: str = "") -> str:
     lines = [
         "# Revue adverse",
         "",
@@ -83,9 +92,11 @@ def render_report(rounds: list[list[dict]], remaining: bool) -> str:
     ]
     for number, findings in enumerate(rounds, start=1):
         lines += ["", f"## Tour {number}", ""]
-        if not findings:
+        if findings is None:
+            lines.append(f"> {NOT_CONCLUDED}")
+        elif not findings:
             lines.append("Aucun constat.")
-        for f in findings:
+        for f in findings or []:
             where = f" (`{f['file']}`)" if f["file"] else ""
             lines += [
                 f"- **{f['severity']}** · {f['perspective']} · point {f['point']}{where}"
@@ -98,17 +109,21 @@ def render_report(rounds: list[list[dict]], remaining: bool) -> str:
             "> Des constats bloquants subsistent après le dernier tour de revue : "
             "à traiter avant production.",
         ]
+    if note:
+        lines += ["", f"> {note}"]
     return "\n".join(lines) + "\n"
 
 
-def write_report(session: dict, rounds: list[list[dict]], remaining: bool) -> None:
+def write_report(
+    session: dict, rounds: list[list[dict] | None], remaining: bool = False, note: str = ""
+) -> None:
     target = storage.out_dir(session["id"]) / REPORT_PATH
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(render_report(rounds, remaining), encoding="utf-8")
+    target.write_text(render_report(rounds, remaining, note), encoding="utf-8")
     tools.set_file(session, REPORT_PATH, target.stat().st_size)
 
 
-async def review(session: dict) -> list[dict]:
+async def _ask(session: dict) -> list[dict] | None:
     """Un appel de revue ; les tokens comptent dans le budget de la construction."""
     final = await llm.stream_message(
         model=config.MODEL_BUILD,
@@ -124,14 +139,27 @@ async def review(session: dict) -> list[dict]:
         for key in ("input_tokens", "cache_creation_input_tokens", "output_tokens")
     )
     findings = parse_findings(llm.to_dicts(final.content))
+    if final.stop_reason == "max_tokens" and not blocking(findings or []):
+        findings = None  # sortie coupée : un constat bloquant a pu être perdu
     log(
         logger,
         "build.review",
         session_id=session["id"],
-        findings=len(findings),
-        blocking=len(blocking(findings)),
+        concluded=findings is not None,
+        findings=len(findings or []),
+        blocking=len(blocking(findings or [])),
+        stop_reason=final.stop_reason,
     )
     return findings
+
+
+async def review(session: dict) -> list[dict] | None:
+    """Revue avec relances bornées ; None si aucune réponse n'est exploitable."""
+    for _ in range(REVIEW_ATTEMPTS):
+        findings = await _ask(session)
+        if findings is not None or session["build_tokens"] > config.MAX_BUILD_TOKENS_TOTAL:
+            return findings
+    return None
 
 
 def feedback(findings: list[dict]) -> str:

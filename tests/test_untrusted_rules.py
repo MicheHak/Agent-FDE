@@ -1,6 +1,9 @@
 """Règles V18 à V22 : agents qui exécutent du code non fiable."""
 
+import pytest
 from test_validator import errors, put, write_dossier
+
+from app.untrusted_rules import executes_code, v22_redos
 
 RUNNER = (
     "import subprocess\n\n\ndef run(path):\n"
@@ -130,3 +133,82 @@ def test_dossier_sans_execution_de_code_aucune_alerte(tmp_path):
         ]
         assert new == []
         assert not any("exécute du code" in e for e in errors(folder, level))
+
+
+@pytest.mark.parametrize(
+    "path, code",
+    [
+        ("app/agent.py", "from claude_agent_sdk import ClaudeSDKClient\n"),
+        ("app/agent.py", "import claude_agent_sdk\n"),
+        ("app/agent.ts", 'import { query } from "@anthropic-ai/claude-agent-sdk";\n'),
+    ],
+)
+def test_sdk_de_sous_agent_suffit(tmp_path, path, code):
+    write_dossier(tmp_path, "equipe")
+    put(tmp_path, path, code)
+    put(tmp_path, "docker-compose.yml", COMPOSE_BAD)
+    out = messages(tmp_path)
+    assert any("limite manquante (mem_limit)" in e for e in out)
+    assert any("`env_file`" in e for e in out)
+    assert any("analyse des menaces" in e for e in out)
+
+
+@pytest.mark.parametrize(
+    "path, code",
+    [
+        ("sandbox/run.sh", 'git clone "$REPO" repo\ncd repo && npm ci\n'),
+        ("sandbox/run.sh", 'claude -p "$(cat /task)"\n'),
+        ("scripts/agent.sh", 'git clone "$REPO" repo\nnpm ci\nclaude -p corrige\n'),
+        ("scripts/agent.py", RUNNER),
+    ],
+)
+def test_script_qui_execute_du_code_non_fiable(path, code):
+    assert executes_code({path: code})
+
+
+@pytest.mark.parametrize(
+    "path, code",
+    [
+        ("scripts/check.py", 'import subprocess\nsubprocess.run(["pytest", "-q"], check=True)\n'),
+        ("scripts/check.sh", "pytest -q\n"),
+        ("scripts/setup.sh", "npm ci\nnpm test\n"),
+        ("scripts/note.sh", "# ne jamais lancer claude -p ici\necho ok\n"),
+        ("app/doc.py", '"""Sans claude_agent_sdk."""\n'),
+    ],
+)
+def test_outil_de_developpement_non_classe(path, code):
+    assert not executes_code({path: code})
+
+
+def redos(pattern):
+    return v22_redos({"app/p.py": f"import re\nimport anthropic\nP = re.compile({pattern!r})\n"}, "poc")
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    [
+        r"^[a-z0-9]+(?:-[a-z0-9]+)*$",
+        r"\d+(?:\.\d+)*",
+        r"(?:/\w+)+",
+        r"^[a-z]+(_[a-z]+)*$",
+        r"(?:,\s*\d+)*",
+    ],
+)
+def test_v22_separateur_obligatoire_sans_alerte(pattern):
+    assert redos(pattern) == []
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    [
+        r"(a+)+",
+        r"(\s*\w+\s*)+",
+        r"(?:_\w+)+$",
+        r"(?:,.*)+",
+        r"(?:-?\d+)+",
+        r"(?:a+|-\d+)+",
+        r"(?:/\w+)+(a+)+",
+    ],
+)
+def test_v22_motif_exponentiel_signale(pattern):
+    assert len(redos(pattern)) == 1

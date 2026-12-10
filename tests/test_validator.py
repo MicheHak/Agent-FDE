@@ -1,6 +1,7 @@
 import json
 
 import pytest
+import yaml
 
 from app import blueprints, storage, tools
 from app.fake_llm import demo_dossier_files
@@ -390,6 +391,13 @@ def test_v16_multiline_deny_lists(equipe):
     put(equipe, "app/sub.py", 'assert "WebFetch" not in options.allowed_tools\n# WebFetch exclu\n')
     assert errors(equipe, "equipe") == []
     # Options de ligne de commande (script shell).
+    # Un .sh qui lance `claude -p` exécute du code : le dossier doit aussi satisfaire V18 et V21.
+    compose = yaml.safe_load((equipe / "docker-compose.yml").read_text(encoding="utf-8"))
+    for service in compose["services"].values():
+        service.update(mem_limit="512m", pids_limit=128)
+    put(equipe, "docker-compose.yml", yaml.safe_dump(compose))
+    put(equipe, "tests/integration/test_isolation.py", '"""Preuve."""\n')
+    put(equipe, "docs/10-analyse-des-menaces.md", "# Menaces\n")
     for opt in ('--allowedTools "Bash(cat:*)"', "--allowed-tools Bash(curl:*)", "--allowedTools=WebFetch"):
         put(equipe, "app/run.sh", f"claude -p {opt}\n")
         assert [e.split(" : ")[0] for e in errors(equipe, "equipe")] == ["app/run.sh ligne 1"], opt

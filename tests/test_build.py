@@ -1,12 +1,13 @@
 import asyncio
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import anthropic
 import pytest
 
 from app import blueprints, build, config, llm, prompts, storage, tools
-from app.fake_llm import FakeClient, demo_dossier_files, msg, text, tool
+from app.fake_llm import FakeClient, FakeUsage, demo_dossier_files, msg, text, tool
 
 BRIEF = json.loads((Path(__file__).parents[1] / "specs/examples/brief-poc.json").read_text(encoding="utf-8"))
 SUMMARY = {
@@ -392,3 +393,63 @@ async def test_review_warning_only_does_not_block():
         [msg(*writes_, finalize()), msg(tool("report_review", {"findings": [warn]}))], session
     )
     assert s["phase"] == "done" and len(client.calls) == 2
+
+
+def review_report(session):
+    return (storage.out_dir(session["id"]) / "docs/revue-adverse.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        msg(text("Le dossier me paraît correct.")),
+        msg(tool("report_review", {})),
+        msg(tool("report_review", {"findings": "aucun"})),
+        msg(tool("report_review", {"findings": [{"severity": "blocking"}]})),
+        msg(tool("report_review", {"findings": []}), stop_reason="max_tokens"),
+    ],
+    ids=["texte", "input-vide", "pas-une-liste", "constats-illisibles", "coupee"],
+)
+async def test_review_unusable_reply_is_retried_then_reported(reply):
+    session, writes_ = await equipe_session()
+    client, s = await run([msg(*writes_, finalize()), reply, reply], session)
+    assert s["phase"] == "done" and len(client.calls) == 3
+    report = review_report(s)
+    assert "n'a pas abouti" in report and "Aucun constat" not in report
+    assert any("n'a pas abouti" in t for t in event_texts(s, "note"))
+
+
+async def test_review_retry_succeeds():
+    session, writes_ = await equipe_session()
+    script = [msg(*writes_, finalize()), msg(tool("report_review", {})), CLEAN_REVIEW]
+    client, s = await run(script, session)
+    assert s["phase"] == "done" and len(client.calls) == 3
+    assert "Aucun constat" in review_report(s) and "n'a pas abouti" not in review_report(s)
+
+
+def costly(message, tokens):
+    return replace(message, usage=FakeUsage(input_tokens=tokens))
+
+
+async def test_review_skipped_for_budget_is_reported(monkeypatch):
+    monkeypatch.setattr(config, "MAX_BUILD_TOKENS_TOTAL", 10_000)
+    session, writes_ = await equipe_session()
+    client, s = await run([costly(msg(*writes_, finalize()), 20_000)], session)
+    assert s["phase"] == "done" and len(client.calls) == 1
+    assert "La revue n'a pas eu lieu faute de budget" in review_report(s)
+    assert any("faute de budget" in t for t in event_texts(s, "note"))
+
+
+async def test_review_fix_not_reread_for_budget_is_reported(monkeypatch):
+    monkeypatch.setattr(config, "MAX_BUILD_TOKENS_TOTAL", 10_000)
+    session, writes_ = await equipe_session()
+    script = [
+        msg(*writes_, finalize()),
+        msg(tool("report_review", {"findings": [BLOCKER]})),
+        costly(msg(finalize()), 20_000),
+    ]
+    client, s = await run(script, session)
+    assert s["phase"] == "done" and len(client.calls) == 3
+    report = review_report(s)
+    assert "Tour 1" in report and "corrections n'ont pas été relues faute de budget" in report
+    assert any("faute de budget" in t for t in event_texts(s, "note"))

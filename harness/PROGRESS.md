@@ -52,3 +52,4 @@
 - F9 retouches d'examen : e2e avec attendu réaliste (50), captures progression régénérées ; e2e progression 4/4.
 - Vérification finale : toutes cases cochées, suite 100 %, ruff ok, couverture 98 %, specs/ intact ; status COMPLETE.
 - F11 : V18–V22 (untrusted_rules.py), revue adverse (review.py, ADVERSARIAL_REVIEW), section prompt, +tests ; suite verte, ruff ok.
+- F11 retouches d'examen (4/4) : revue inexploitable relancée puis signalée, revue sautée faute de budget signalée, détection SDK/.sh sans faux positif scripts/, V22 ignore les séparateurs obligatoires ; suite verte, ruff ok.
