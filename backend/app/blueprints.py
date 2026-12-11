@@ -418,6 +418,34 @@ def _v17_diagram_grammar(files: Files, level: str) -> list[str]:
     return errors
 
 
+_HEADING = re.compile(r"^#{2,4}\s+(.+)$", re.MULTILINE)
+# Sections de conception attendues dans docs/03 : (motif du titre, nom affiché, niveaux).
+_DESIGN_SECTIONS = (
+    (r"mod[eè]le de donn[ée]es", "Modèle de données", ("poc", "equipe", "production")),
+    (r"interfaces", "Interfaces", ("poc", "equipe", "production")),
+    (r"d[ée]cisions", "Décisions", ("poc", "equipe", "production")),
+    (r"exigences non fonctionnelles", "Exigences non fonctionnelles", ("equipe", "production")),
+    (r"pannes", "Dimensionnement et pannes", ("equipe", "production")),
+    (r"dimensionnement", "Dimensionnement et pannes", ("production",)),
+)
+
+
+def _v23_system_design(files: Files, level: str) -> list[str]:
+    text = files.get(ARCHI_DOC)
+    if text is None:
+        return []
+    headings = " | ".join(h.lower() for h in _HEADING.findall(text))
+    missing = [
+        name
+        for pattern, name, levels in _DESIGN_SECTIONS
+        if level in levels and not re.search(pattern, headings)
+    ]
+    if not missing:
+        return []
+    names = ", ".join(f"« {name} »" for name in dict.fromkeys(missing))
+    return [f"{ARCHI_DOC} : section de conception manquante ({names}), voir « Conception du système »"]
+
+
 _HARDENED_LEVELS = ("equipe", "production")
 RUNBOOK = "docs/08-runbook.md"
 _INLINE_CODE = re.compile(r"`([^`\n]+)`")
@@ -591,6 +619,7 @@ _RULES = (
     untrusted_rules.v20_pinned_images,
     untrusted_rules.v21_isolation_proofs,
     untrusted_rules.v22_redos,
+    _v23_system_design,
 )
 
 

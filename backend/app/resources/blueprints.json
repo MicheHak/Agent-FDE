@@ -24,7 +24,7 @@
         },
         {
           "path": "docs/03-architecture.md",
-          "description": "Schéma d'architecture (flowchart TD, grammaire de la section « Diagrammes », légende), diagramme de séquence, choix du modèle, tableau des outils (entrée, sortie, risque, validation humaine), mémoire, humain dans la boucle, permissions, gestion des erreurs."
+          "description": "Schéma d'architecture (flowchart TD, grammaire de la section « Diagrammes », légende), diagramme de séquence, choix du modèle, tableau des outils (entrée, sortie, risque, validation humaine), mémoire, humain dans la boucle, permissions, gestion des erreurs, conception du système (section « Conception du système » : modèle de données, interfaces, décisions, puis exigences non fonctionnelles, dimensionnement et pannes selon le niveau)."
         },
         {
           "path": "docs/04-evaluations.md",

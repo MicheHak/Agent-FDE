@@ -193,6 +193,39 @@ sequenceDiagram
   Utilisateur->>Agent: Demande
   Agent-->>Utilisateur: Réponse
 ```
+
+## Modèle de données
+
+| Table | Champs principaux | Clé | Rétention |
+|---|---|---|---|
+| `runs` | `run_id`, `started_at`, `status`, `tokens`, `cost_eur` | `run_id` | 3 mois (**Hypothèse**) |
+| `audit_log` | `run_id`, `tool`, `params_masked`, `result`, `at` | auto | 3 mois, ajout seulement |
+
+## Interfaces
+
+| Interface | Entrée | Sortie | Authentification |
+|---|---|---|---|
+| `POST /runs` | `{"input": "..."}` | `{"run_id": "...", "status": "..."}` | jeton `ADMIN_TOKEN` |
+| `GET /health` | aucune | `{"status": "ok"}` | aucune |
+
+## Décisions
+
+| Décision | Alternatives écartées | Raison |
+|---|---|---|
+| SQLite sur volume Docker | PostgreSQL | Un seul processus, faible volume |
+
+## Exigences non fonctionnelles
+
+| Exigence | Cible | Source | Mesure |
+|---|---|---|---|
+| Latence d'une exécution | < 30 s | **Hypothèse** | `runs.duration_s` |
+| Coût mensuel | < 20 € | brief | `runs.cost_eur` |
+
+## Dimensionnement et pannes
+
+| Dépendance | En panne | Reprise | Alerte |
+|---|---|---|---|
+| API Claude | exécution marquée `failed` | relance manuelle | log `run_failed` |
 """
 )
 

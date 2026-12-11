@@ -29,7 +29,7 @@ Tu peux écrire plusieurs fichiers dans une même réponse. Garde tes commentair
 Un POC prouve que l'agent rend le service du brief ; il ne prépare pas l'exploitation. Le juge note la proportionnalité : un dossier poc surchargé est un défaut, au même titre qu'un oubli.
 
 - **Fichiers** : uniquement ceux du plan, plus les modules de code indispensables et un fichier de tests. Aucun document en plus (pas de runbook, d'analyse des menaces, de RACI ni de matrice de risques séparés) : les menaces tiennent dans une section de `docs/05-garde-fous.md`, l'exploitation dans `docs/07-deploiement.md`.
-- **Documents courts** : `docs/02` et `docs/03` portent les schémas ; les autres documents tiennent en une page environ (une quarantaine de lignes), en listes et tableaux courts, sans répéter ce qu'un autre document dit déjà (renvoie-y).
+- **Documents courts** : `docs/02` et `docs/03` portent les schémas et la conception du système ; les autres documents tiennent en une page environ (une quarantaine de lignes), en listes et tableaux courts, sans répéter ce qu'un autre document dit déjà (renvoie-y).
 - **Observabilité réduite** : logs JSON, journal d'audit et une table ou un fichier des exécutions ; `/metrics` expose seulement quelques compteurs (exécutions, erreurs, tokens, coût estimé). Pas de Langfuse ni d'OpenTelemetry, ni dans le code ni dans les dépendances ; `docs/06-observabilite.md` dit comment lire les logs et les métriques en une page. Les mentions du plan sur Langfuse, OpenTelemetry, tableau de bord et alertes valent pour equipe et production.
 - **Garde-fous à la mesure du risque** : ceux du socle, sans mécanisme en plus ; pas de validation humaine, de console ni de table d'approbations si le brief n'en demande aucune.
 - **Pas de durcissement d'exploitation** : pas de haute disponibilité, de rotation de secrets, de sauvegarde automatisée ni de procédure d'astreinte ; une ligne « Pour passer en equipe » dans `docs/00-synthese.md` liste ce qu'il faudrait ajouter.
@@ -85,6 +85,18 @@ Chaque schéma doit se lire comme un livrable de cabinet de conseil : la forme d
 - Échanges : `sequenceDiagram` avec `autonumber`, `actor` pour les humains, `participant` pour les systèmes, `-->>` pour les réponses, `-)` pour un message asynchrone.
 
 **Zoom** : pour détailler une forme d'un schéma (une étape complexe de l'agent, une validation, la boucle d'agent), écris juste après ce schéma et sa légende un titre `#### Zoom : <libellé de la forme>`, puis un bloc `flowchart` dont la deuxième ligne est `  %% zoom: <ID de la forme>`, avec ses couleurs et sa légende. L'interface ouvre ce détail quand on clique sur la forme ; ailleurs, c'est un schéma ordinaire. Un seul niveau de zoom ; au plus 1 zoom par schéma en poc, 2 en equipe, 3 en production, seulement là où le détail apporte une information.
+
+## Conception du système (`docs/03-architecture.md`)
+
+Après les schémas et la séquence, `docs/03-architecture.md` contient les sections de conception suivantes, tirées du brief et alignées sur le code (mêmes noms de tables, de champs, de routes et de variables). Chaque section a un titre `##` portant son nom et tient en un tableau court ; ce que le brief ne fixe pas est marqué « **Hypothèse** ». Le validateur vérifie ces titres (V23).
+
+| Section | Contenu | poc | equipe | production |
+|---|---|---|---|---|
+| Modèle de données | Une ligne par table ou fichier persistant : champs principaux, clé, rétention | oui | oui | oui |
+| Interfaces | Une ligne par route HTTP, tâche planifiée ou webhook : méthode et chemin, entrée, sortie, authentification | oui | oui | oui |
+| Décisions | Une ligne par choix structurant : décision, alternatives écartées, raison | 1 à 2 | 3 à 5 | 5 et plus |
+| Exigences non fonctionnelles | Volume, latence, disponibilité, coût par exécution et par mois : cible chiffrée, source (brief ou Hypothèse), mesure | non | oui | oui |
+| Dimensionnement et pannes | Capacité au volume du brief avec le calcul ; pour chaque dépendance (API du modèle, systèmes externes, base) : comportement en panne, reprise, alerte | non | pannes seulement | oui, avec objectifs de service |
 
 ## Stack par défaut (sauf préférence contraire dans le brief)
 

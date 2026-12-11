@@ -184,6 +184,16 @@ Le serveur ajoute lui-même la ligne d'avancement (`*Découverte · niveau X · 
 
 **Effet mesuré** : construction `poc` réelle avec la nouvelle consigne (`evals/reports/20261211-021357`, rapport copié dans `docs/evals/dossier-poc-2026-12-11.md`) : 1 298 375 tokens (−29 %), 41 min ; X1, X3, X5 réussis, X4 non exécutable, 1 rejet de `finalize` ; 8 documents (plan seul), 38 fichiers et 113 Ko contre 46 fichiers et 142 Ko. Juge d'origine : `proportionnalite` 3, autres notes de 4. Juge recalibré, 2 passages par dossier : ancien dossier (2026-12-10) 3 et 3, nouveau dossier 4 et 4 ; autres notes de 4 à 5. Les deux changements sont donc nécessaires : le juge recalibré pénalise toujours les documents hors plan et OpenTelemetry. Une première tentative (`20261211-012653`) a été coupée par un délai réseau de 600 s avant tout fichier écrit ; elle ne compte pas.
 
+### 2026-12-11 — `build-system.md` (évolution 13, conception du système, hors specs gelées)
+
+**Constat** : `docs/03-architecture.md` décrit les composants, la séquence et les outils, mais pas le modèle de données, les interfaces, les décisions et leurs alternatives, les exigences non fonctionnelles ni le comportement en panne ; le juge relevait en `equipe` un écart de route README/code et en `production` l'absence de dimensionnement et de résilience.
+
+**Modification** : section « Conception du système » avant « Stack par défaut » : 5 sections en tableaux courts, alignées sur le code, avec un titre `##` chacune. Modèle de données, interfaces et décisions (1 à 2 en poc, 3 à 5 en equipe, 5 et plus en production) à tous les niveaux ; exigences non fonctionnelles chiffrées et pannes en equipe ; dimensionnement avec calcul et objectifs de service en production. Description de `docs/03-architecture.md` alignée dans `resources/blueprints.json` ; dossier de démonstration complété.
+
+**Écart aux specs** : règle **V23** ajoutée au validateur. Message : `docs/03-architecture.md : section de conception manquante (« … »), voir « Conception du système »`. Titres attendus : « Modèle de données », « Interfaces », « Décisions » ; « Exigences non fonctionnelles » et un titre contenant « pannes » en `equipe` et `production` ; un titre contenant « dimensionnement » en `production`.
+
+**Effet mesuré** : non mesuré sur une construction réelle (environ 1 300 000 tokens en `poc`) : à décider par l'humain. Tests unitaires et e2e réussis.
+
 ## Définition de fini
 
 Checklist de `specs/13-definition-of-done.md`, déroulée le 2026-12-08. Exécutions du jour : `ruff check .` et `ruff format --check .` propres ; `pytest -m "not e2e" --cov --cov-fail-under=80` vert (couverture 99 %) ; `pytest -m e2e` vert ; `docker compose build` réussi ; pile Compose démarrée en mode démo (`DOMAIN=:80`) puis supprimée avec ses volumes. Lignes dépendant du modèle réel actualisées après les étapes 10 à 12.

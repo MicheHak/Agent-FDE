@@ -44,6 +44,7 @@ def mermaid(*lines):
 
 AGENT_DEF = "  classDef agent fill:#f1ebfe,stroke:#7c3aed"
 LEGEND = "\n**Légende** : hexagone = action de l'agent.\n"
+DESIGN = "\n## Modèle de données\n\n## Interfaces\n\n## Décisions\n"
 
 
 def styled(kind="flowchart LR", *lines):
@@ -82,7 +83,7 @@ def test_v2_single_diagram(dossier):
 
 
 def test_v3_no_sequence_diagram(dossier):
-    put(dossier, ARCHI, styled("flowchart TD") + styled("flowchart TD"))
+    put(dossier, ARCHI, styled("flowchart TD") + styled("flowchart TD") + DESIGN)
     assert errors(dossier) == [f"{ARCHI} doit contenir un schéma d'architecture et un diagramme de séquence"]
 
 
@@ -222,7 +223,7 @@ def test_v13_mermaid(dossier, lines, problem):
 
 def test_v17_styled_diagram_with_zoom_is_valid(dossier):
     zoom = styled("flowchart TD", "  %% zoom: A")
-    put(dossier, ARCHI, styled("flowchart TD") + zoom + mermaid("sequenceDiagram", "A->>B: x"))
+    put(dossier, ARCHI, styled("flowchart TD") + zoom + mermaid("sequenceDiagram", "A->>B: x") + DESIGN)
     assert errors(dossier) == []
 
 
@@ -240,7 +241,7 @@ def flow(*lines):
     ],
 )
 def test_v17_grammar(dossier, diagram, problem):
-    put(dossier, ARCHI, diagram + mermaid("sequenceDiagram", "A->>B: x"))
+    put(dossier, ARCHI, diagram + mermaid("sequenceDiagram", "A->>B: x") + DESIGN)
     assert errors(dossier) == [f"{ARCHI}, diagramme 1 : {problem}"]
 
 
@@ -417,3 +418,24 @@ def test_finalize_refuses_soft_compose_then_accepts():
     assert is_error and not done and "read_only: true" in text
     tools.execute(session, "write_file", {"path": "docker-compose.yml", "content": HARD_COMPOSE})
     assert tools.execute(session, "finalize", {}) == ("Dossier validé.", False, True)
+
+
+def test_v23_system_design_by_level(dossier):
+    put(dossier, ARCHI, styled("flowchart TD") + mermaid("sequenceDiagram", "A->>B: x") + DESIGN)
+    assert errors(dossier) == []
+    message = f"{ARCHI} : section de conception manquante ({{}}), voir « Conception du système »"
+    assert blueprints._v23_system_design({ARCHI: DESIGN}, "equipe") == [
+        message.format("« Exigences non fonctionnelles », « Dimensionnement et pannes »")
+    ]
+    assert (
+        blueprints._v23_system_design(
+            {ARCHI: DESIGN + "## Exigences non fonctionnelles\n## Pannes\n"}, "equipe"
+        )
+        == []
+    )
+    assert blueprints._v23_system_design(
+        {ARCHI: DESIGN + "## Exigences non fonctionnelles\n## Pannes\n"}, "production"
+    ) == [message.format("« Dimensionnement et pannes »")]
+    assert blueprints._v23_system_design({ARCHI: "# Architecture\n"}, "poc") == [
+        message.format("« Modèle de données », « Interfaces », « Décisions »")
+    ]
