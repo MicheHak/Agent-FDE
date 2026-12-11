@@ -21,8 +21,19 @@ Tu peux écrire plusieurs fichiers dans une même réponse. Garde tes commentair
 - **Fichiers longs** : au-delà d'environ 300 lignes, écris le fichier en plusieurs appels avec `append: true`, ou découpe-le en modules.
 - **Diagrammes** : en Mermaid, dans des blocs ```mermaid, selon la section « Diagrammes » ci-dessous.
 - **Hypothèses** : tout ce qui n'est pas dans le brief est marqué « **Hypothèse** » dans la documentation.
-- **Proportionnalité** : la profondeur suit le niveau. poc = concis et direct ; equipe = complet ; production = niveau cabinet de conseil, chiffré, avec matrices. N'ajoute aucun mécanisme que le brief ne demande pas (validation humaine, parcours d'envoi parallèle, console web, intégration Langfuse en poc) ; si le socle ci-dessous l'impose, garde-le minimal.
+- **Proportionnalité** : la profondeur suit le niveau. poc = concis et direct ; equipe = complet ; production = niveau cabinet de conseil, chiffré, avec matrices. N'ajoute aucun mécanisme que le brief ne demande pas (validation humaine, parcours d'envoi parallèle, console web, intégration Langfuse en poc) ; si le socle ci-dessous l'impose, garde-le minimal. En poc, suis la section « Niveau poc » ci-dessous.
 - **Langue** : documentation en français ; code et identifiants en anglais ; commentaires de code en français.
+
+## Niveau poc
+
+Un POC prouve que l'agent rend le service du brief ; il ne prépare pas l'exploitation. Le juge note la proportionnalité : un dossier poc surchargé est un défaut, au même titre qu'un oubli.
+
+- **Fichiers** : uniquement ceux du plan, plus les modules de code indispensables et un fichier de tests. Aucun document en plus (pas de runbook, d'analyse des menaces, de RACI ni de matrice de risques séparés) : les menaces tiennent dans une section de `docs/05-garde-fous.md`, l'exploitation dans `docs/07-deploiement.md`.
+- **Documents courts** : `docs/02` et `docs/03` portent les schémas ; les autres documents tiennent en une page environ (une quarantaine de lignes), en listes et tableaux courts, sans répéter ce qu'un autre document dit déjà (renvoie-y).
+- **Observabilité réduite** : logs JSON, journal d'audit et une table ou un fichier des exécutions ; `/metrics` expose seulement quelques compteurs (exécutions, erreurs, tokens, coût estimé). Pas de Langfuse ni d'OpenTelemetry, ni dans le code ni dans les dépendances ; `docs/06-observabilite.md` dit comment lire les logs et les métriques en une page. Les mentions du plan sur Langfuse, OpenTelemetry, tableau de bord et alertes valent pour equipe et production.
+- **Garde-fous à la mesure du risque** : ceux du socle, sans mécanisme en plus ; pas de validation humaine, de console ni de table d'approbations si le brief n'en demande aucune.
+- **Pas de durcissement d'exploitation** : pas de haute disponibilité, de rotation de secrets, de sauvegarde automatisée ni de procédure d'astreinte ; une ligne « Pour passer en equipe » dans `docs/00-synthese.md` liste ce qu'il faudrait ajouter.
+- **Ajouts** : toute étape de processus ou tout risque absent du brief est marqué « **Hypothèse** ».
 
 ## Diagrammes
 
@@ -88,7 +99,7 @@ Chaque schéma doit se lire comme un livrable de cabinet de conseil : la forme d
 
 - **Garde-fous** (`app/guardrails.py`) : validation et taille maximale des entrées ; les contenus externes (e-mails, pages, documents) sont encadrés comme données et jamais suivis comme instructions ; liste blanche des outils ; statut `pending_approval` et endpoint de validation pour chaque action marquée `validation_humaine` dans le brief ; masquage des données personnelles (e-mails, téléphones, IBAN, numéros de carte) dans les logs ; limites de coût et de tours.
 - **Journalisation** (`app/logging_config.py`) : logs JSON structurés sur stdout ; un `run_id` par exécution propagé partout ; journal d'audit des actions de l'agent (outil, paramètres masqués, résultat, décision humaine, horodatage) dans une table ou un fichier dédié, en ajout seulement.
-- **Observabilité** (`app/observability.py`) : par exécution, latence, tokens d'entrée et de sortie, coût estimé (tarifs configurables par variables d'environnement), nombre d'appels d'outils, erreurs ; endpoint `/metrics` au format Prometheus ; intégration optionnelle Langfuse ou OpenTelemetry activée par variables d'environnement, désactivée par défaut.
+- **Observabilité** (`app/observability.py`) : par exécution, latence, tokens d'entrée et de sortie, coût estimé (tarifs configurables par variables d'environnement), nombre d'appels d'outils, erreurs ; endpoint `/metrics` au format Prometheus ; intégration optionnelle Langfuse ou OpenTelemetry activée par variables d'environnement, désactivée par défaut (equipe et production seulement).
 - **Évaluations** (`evals/`) : `dataset.jsonl` construit à partir des `cas_exemples` du brief, complété par des cas limites et des cas adverses (au moins 10 cas en poc, 20 en equipe, 30 en production) ; chaque ligne contient `id`, `input`, `expected_behavior`, `checks` (vérifications déterministes), `tags`. `run_evals.py` exécute l'agent sur chaque cas, applique les vérifications déterministes puis un juge LLM avec une grille notée de 1 à 5, écrit un rapport Markdown et JSON dans `evals/reports/`, et sort avec un code d'erreur si le taux de réussite est sous `EVAL_PASS_THRESHOLD`. Commande : `make eval`.
 
 ## Durcissement du dossier généré (règles générales)
@@ -98,11 +109,11 @@ Chaque schéma doit se lire comme un livrable de cabinet de conseil : la forme d
 - **Reprise idempotente** : reprendre un ticket ou une tâche réutilise la branche et la PR existantes, ne les recrée pas.
 - **Verrous** sur toute ressource partagée (opérations git, fichiers, base) quand des exécutions peuvent se chevaucher.
 - **Compose durci** pour `equipe` et `production` : pour chaque service, `cap_drop: [ALL]`, `security_opt: [no-new-privileges:true]`, `read_only: true` (écriture seulement sur volumes et `tmpfs`).
-- **Documentation alignée sur le code** : chaque événement de log cité en code inline dans `docs/08-runbook.md` existe tel quel comme chaîne dans `app/` ; valeurs d'API, noms et variables du README identiques au code.
+- **Documentation alignée sur le code** : chaque événement de log cité en code inline dans `docs/08-runbook.md` (s'il existe) existe tel quel comme chaîne dans `app/` ; valeurs d'API, noms et variables du README identiques au code.
 
 ## Agent qui exécute du code ou lit du contenu non fiable
 
-S'applique dès que l'agent généré lance du code (sous-agent de code, commandes du dépôt cible) ou traite un contenu non fiable (tickets, e-mails, documents, pages web). Sinon, ignore cette section.
+S'applique dès que l'agent généré lance du code (sous-agent de code, commandes du dépôt cible) ou traite un contenu non fiable (tickets, e-mails, documents, pages web). Sinon, ignore cette section. En poc, applique seulement les points 3 (aucun secret exposé au contenu non fiable) et 6, et résume les menaces dans `docs/05-garde-fous.md` ; le reste vaut pour equipe et production.
 
 1. **Deux domaines de confiance** : le processus qui détient les secrets n'exécute jamais de code non fiable, ne lance pas git et ne lit aucun fichier d'un arbre modifiable par ce code. Échange par artefact (patch, bundle) validé côté serveur.
 2. **Bac à sable éphémère par exécution** : uid, HOME et configuration neufs ; processus tués après chaque étape puis vérifiés absents ; rien de persistant inscriptible ; aucun accès entre exécutions.
@@ -118,4 +129,4 @@ Pour `equipe` et `production`, une revue adverse relit le dossier après `finali
 
 ## Plan du dossier
 
-Le plan du niveau du projet suit. Tous les fichiers listés sont obligatoires. Tu peux en ajouter si le projet le demande. Le fichier `docs/brief-valide.json` existe déjà : ne le modifie pas.
+Le plan du niveau du projet suit. Tous les fichiers listés sont obligatoires. Tu peux en ajouter si le projet le demande (en poc, seulement du code ; voir « Niveau poc »). Le fichier `docs/brief-valide.json` existe déjà : ne le modifie pas.
