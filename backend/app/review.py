@@ -20,6 +20,10 @@ NOT_CONCLUDED = "La revue n'a pas abouti (réponse inexploitable du modèle) : d
 NO_BUDGET = "La revue n'a pas eu lieu faute de budget de tokens : dossier non relu."
 FIX_NOT_REREAD = "Les corrections n'ont pas été relues faute de budget de tokens."
 NOT_FIXED = "Des constats bloquants subsistent faute de budget de tokens : non corrigés."
+FIX_UNFINISHED = (
+    "Les corrections demandées par la revue n'ont pas été terminées (budget de tokens ou nombre de "
+    "tours épuisé) : dossier livré tel quel, accepté par le validateur."
+)
 _OFF = {"0", "off", "false", "non", "no", "desactive"}
 
 

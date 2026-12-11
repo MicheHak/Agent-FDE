@@ -3,6 +3,7 @@
 import pytest
 from test_validator import errors, put, write_dossier
 
+from app import untrusted_rules
 from app.untrusted_rules import executes_code, v22_redos
 
 RUNNER = (
@@ -216,3 +217,38 @@ def test_v22_separateur_obligatoire_sans_alerte(pattern):
 )
 def test_v22_motif_exponentiel_signale(pattern):
     assert len(redos(pattern)) == 1
+
+
+def test_v18_malformed_deploy_does_not_crash():
+    compose = (
+        "services:\n  runner:\n    build: .\n    deploy: x\n"
+        "  code-worker:\n    build: .\n    deploy:\n      resources: [1]\n"
+    )
+    files = {
+        "docker-compose.yml": compose,
+        "app/a.py": 'import subprocess\nsubprocess.run(["claude", "-p"])\n',
+    }
+    errors = untrusted_rules.v18_resource_limits(files, "equipe")
+    assert len(errors) == 4 and {e.split(" : ")[0] for e in errors} == {
+        "docker-compose.yml, service runner",
+        "docker-compose.yml, service code-worker",
+    }
+
+
+@pytest.mark.parametrize(
+    ("path", "accepted"),
+    [
+        ("tests/integration/test_secrets.py", True),
+        ("tests/integration/run.sh", True),
+        ("tests/integration/README.md", False),
+        ("scripts/test_isolation.sh", True),
+        ("tests/test_secrets.py", False),
+    ],
+)
+def test_v21_integration_tests_location(path, accepted):
+    files = {
+        path: "x",
+        "docs/10-analyse-des-menaces.md": "x",
+        "app/a.py": 'import subprocess\nsubprocess.run(["claude", "-p"])\n',
+    }
+    assert (untrusted_rules.v21_isolation_proofs(files, "equipe") == []) is accepted

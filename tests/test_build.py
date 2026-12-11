@@ -468,3 +468,41 @@ async def test_review_blocking_over_budget_still_delivers(monkeypatch):
     assert BLOCKER["description"] in report
     assert "constats bloquants subsistent faute de budget" in report
     assert any("subsistent faute de budget" in t for t in event_texts(s, "note"))
+
+
+async def test_review_fix_out_of_budget_delivers_valid_dossier(monkeypatch):
+    monkeypatch.setattr(config, "MAX_BUILD_TOKENS_TOTAL", 10_000)
+    session, writes_ = await equipe_session()
+    fix = tool("write_file", {"path": "app/fix.py", "content": '"""Relais."""\n'})
+    script = [
+        msg(*writes_, finalize()),
+        msg(tool("report_review", {"findings": [BLOCKER]})),
+        costly(msg(fix), 20_000),
+    ]
+    client, s = await run(script, session)
+    assert s["phase"] == "done" and len(client.calls) == 3
+    assert "corrections demandées par la revue n'ont pas été terminées" in review_report(s)
+    assert any("n'ont pas été terminées" in t for t in event_texts(s, "note"))
+
+
+async def test_review_fix_out_of_turns_delivers_valid_dossier(monkeypatch):
+    monkeypatch.setattr(config, "MAX_BUILD_TURNS", 2)
+    session, writes_ = await equipe_session()
+    fix = tool("write_file", {"path": "app/fix.py", "content": '"""Relais."""\n'})
+    script = [msg(*writes_, finalize()), msg(tool("report_review", {"findings": [BLOCKER]})), msg(fix)]
+    client, s = await run(script, session)
+    assert s["phase"] == "done" and len(client.calls) == 3
+    assert "bloquants subsistent" in review_report(s)
+
+
+async def test_review_fix_breaking_dossier_out_of_budget_fails(monkeypatch):
+    monkeypatch.setattr(config, "MAX_BUILD_TOKENS_TOTAL", 10_000)
+    session, writes_ = await equipe_session()
+    broken = tool("delete_file", {"path": "README.md"})
+    script = [
+        msg(*writes_, finalize()),
+        msg(tool("report_review", {"findings": [BLOCKER]})),
+        costly(msg(broken), 20_000),
+    ]
+    client, s = await run(script, session)
+    assert s["phase"] == "error" and s["error"] == build.BUDGET_ERROR

@@ -100,11 +100,17 @@ def code_services(files: Files) -> list[str]:
     return named or [n for n, s in services.items() if "build" in s]
 
 
+def _mapping(value: object, key: str) -> dict:
+    """Sous-objet `key` d'un objet YAML ; vide si l'un des deux n'est pas un objet."""
+    child = value.get(key) if isinstance(value, dict) else None
+    return child if isinstance(child, dict) else {}
+
+
 def _limit(service: dict, direct: str, deploy: str) -> bool:
     if service.get(direct):
         return True
-    limits = ((service.get("deploy") or {}).get("resources") or {}).get("limits")
-    return isinstance(limits, dict) and bool(limits.get(deploy))
+    limits = _mapping(_mapping(_mapping(service, "deploy"), "resources"), "limits")
+    return bool(limits.get(deploy))
 
 
 def v18_resource_limits(files: Files, level: str) -> list[str]:
@@ -184,11 +190,18 @@ def v20_pinned_images(files: Files, level: str) -> list[str]:
     ]
 
 
+def _is_integration_test(path: str) -> bool:
+    """Script de tests d'intégration : tout script sous tests/integration/, ou nommé comme tel."""
+    if path.startswith("tests/integration/") and path.endswith((".py", ".sh")):
+        return True
+    return path.startswith(("tests/", "scripts/")) and bool(_INTEGRATION_TEST.search(path))
+
+
 def v21_isolation_proofs(files: Files, level: str) -> list[str]:
     if level not in HARDENED_LEVELS or not executes_code(files):
         return []
     errors = []
-    if not any(_INTEGRATION_TEST.search(p) for p in files if p.startswith(("tests/", "scripts/"))):
+    if not any(_is_integration_test(p) for p in files):
         errors.append(
             "Le dossier exécute du code non fiable mais aucun script de tests d'intégration en conteneur "
             "n'existe (ex. tests/integration/test_isolation.py ou scripts/test_isolation.sh) : "

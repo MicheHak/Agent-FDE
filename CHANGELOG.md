@@ -16,6 +16,9 @@
 
 ### Corrigé
 
+- Revue adverse : si les corrections qu'elle demande épuisent le budget ou le nombre de tours, le dossier est livré tel quel quand il passe encore le validateur, au lieu de finir en erreur.
+- V21 accepte tout script placé sous `tests/integration/`, comme le demande le prompt de construction.
+- V18 ne plante plus sur un `docker-compose.yml` dont `deploy` ou `resources` n'est pas un objet.
 - V16 ne signale plus les outils cités dans une liste d'outils interdits sur plusieurs lignes.
 
 ## 1.1.0 — 2026-12-09

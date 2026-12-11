@@ -364,23 +364,39 @@ def _skip_review(session: dict, rounds: list[list[dict] | None]) -> None:
     storage.add_event(session, "note", note)
 
 
+def _deliver_unfinished(session: dict, pending: dict | None, rounds: list[list[dict] | None]) -> bool:
+    """Corrections de la revue interrompues (budget ou tours) : livre si le dossier reste valide."""
+    if pending is None or blueprints.validate(storage.out_dir(session["id"]), session["level"]):
+        return False
+    review.write_report(session, rounds, remaining=True, note=review.FIX_UNFINISHED)
+    storage.add_event(session, "note", review.FIX_UNFINISHED)
+    return True
+
+
 async def _loop(session: dict) -> None:
     started = time.monotonic()
     rounds: list[list[dict] | None] = []
+    pending: dict | None = None  # résumé du dernier finalize accepté, en attente de corrections
     for turn in range(1, config.MAX_BUILD_TURNS + 1):
         summary = await _turn(session, turn)
         if summary is not None and review.enabled(session["level"]):
             if session["build_tokens"] > config.MAX_BUILD_TOKENS_TOTAL:
                 _skip_review(session, rounds)
             elif await _review_round(session, rounds):
-                summary = None
+                pending, summary = summary, None
         if summary is not None:
             _finish(session, summary, turn, started)
             return
         if session["build_tokens"] > config.MAX_BUILD_TOKENS_TOTAL:
-            _fail(session, BUDGET_ERROR, "token_budget")
+            if _deliver_unfinished(session, pending, rounds):
+                _finish(session, pending, turn, started)
+            else:
+                _fail(session, BUDGET_ERROR, "token_budget")
             return
-    _fail(session, TURNS_ERROR, "max_turns")
+    if _deliver_unfinished(session, pending, rounds):
+        _finish(session, pending, config.MAX_BUILD_TURNS, started)
+    else:
+        _fail(session, TURNS_ERROR, "max_turns")
 
 
 async def run_build(session_id: str, instruction: str | None = None) -> None:
