@@ -106,40 +106,128 @@ class FakeClient:
         return item(kwargs) if callable(item) else item
 
 
-_PROCESS = """# Processus
+_CLASSDEFS = {
+    "start": "fill:#e7f6ec,stroke:#1f8a4c,stroke-width:1.5px,color:#111",
+    "finish": "fill:#eceff3,stroke:#3f4650,stroke-width:1.5px,color:#111",
+    "human": "fill:#e8f1fd,stroke:#2563eb,stroke-width:1.5px,color:#111",
+    "agent": "fill:#f1ebfe,stroke:#7c3aed,stroke-width:2px,color:#111",
+    "service": "fill:#ffffff,stroke:#334155,stroke-width:1.5px,color:#111",
+    "decision": "fill:#fff6d6,stroke:#b7791f,stroke-width:1.5px,color:#111",
+    "approval": "fill:#ffead5,stroke:#ea580c,stroke-width:2px,color:#111",
+    "db": "fill:#e3f5ef,stroke:#0f766e,stroke-width:1.5px,color:#111",
+    "ext": "fill:#e9ecf1,stroke:#1e293b,stroke-width:1.5px,color:#111",
+    "io": "fill:#e6f4fc,stroke:#0284c7,stroke-width:1.5px,color:#111",
+}
+
+
+def _styles(*names: str) -> str:
+    return "".join(f"  classDef {name} {_CLASSDEFS[name]}\n" for name in names)
+
+
+_PROCESS = (
+    """# Processus
 
 ## As-is
 
 ```mermaid
 flowchart LR
-  subgraph Client
-    A[Demande] --> B[Traitement manuel]
-  end
-```
+  S(["Demande reçue"]):::start ==> T("Agent : traiter à la main"):::human
+  T ==> E(["Réponse envoyée"]):::finish
+"""
+    + _styles("start", "human", "finish")
+    + """```
+
+**Légende** : pilule verte = début ; rectangle bleu = action humaine ; pilule grise = fin.
 
 ## To-be
 
 ```mermaid
 flowchart LR
-  subgraph Agent
-    A[Demande] --> B[Traitement assisté]
-  end
-```
+  S(["Demande reçue"]):::start ==> AG{{"Préparer la réponse"}}:::agent
+  AG ==> V{"Agent : valider"}:::approval
+  V == "oui" ==> E(["Réponse envoyée"]):::finish
+  V -- "non" --> AG
+  AG -. "enregistre" .-> DB[("Historique")]:::db
 """
+    + _styles("start", "agent", "approval", "finish", "db")
+    + """```
 
-_ARCHITECTURE = """# Architecture
+**Légende** : hexagone violet = agent ; losange orange = validation ; cylindre = base.
+
+#### Zoom : Préparer la réponse
+
+```mermaid
+flowchart LR
+  %% zoom: AG
+  I[/"Demande"/]:::io ==> L{{"Lire la demande"}}:::agent ==> R{{"Rédiger la réponse"}}:::agent
+"""
+    + _styles("io", "agent")
+    + """```
+
+**Légende** : parallélogramme bleu = entrée ; hexagone violet = action de l'agent.
+"""
+)
+
+_ARCHITECTURE = (
+    """# Architecture
 
 ```mermaid
 flowchart TD
-  U[Utilisateur] --> A[Agent]
-```
+  U("Utilisateur"):::human ==> API["API FastAPI"]:::service
+  subgraph APP["Conteneur Docker"]
+    API ==> AG{{"Boucle d'agent"}}:::agent
+    AG --> DB[("SQLite")]:::db
+  end
+  AG == "prompt" ==> CL[["API Claude"]]:::ext
+"""
+    + _styles("human", "service", "agent", "db", "ext")
+    + """```
+
+**Légende** : hexagone violet = agent ; cylindre = base ; double bord = système externe.
 
 ```mermaid
 sequenceDiagram
+  autonumber
+  actor Utilisateur
+  participant Agent
   Utilisateur->>Agent: Demande
   Agent-->>Utilisateur: Réponse
 ```
+
+## Modèle de données
+
+| Table | Champs principaux | Clé | Rétention |
+|---|---|---|---|
+| `runs` | `run_id`, `started_at`, `status`, `tokens`, `cost_eur` | `run_id` | 3 mois (**Hypothèse**) |
+| `audit_log` | `run_id`, `tool`, `params_masked`, `result`, `at` | auto | 3 mois, ajout seulement |
+
+## Interfaces
+
+| Interface | Entrée | Sortie | Authentification |
+|---|---|---|---|
+| `POST /runs` | `{"input": "..."}` | `{"run_id": "...", "status": "..."}` | jeton `ADMIN_TOKEN` |
+| `GET /health` | aucune | `{"status": "ok"}` | aucune |
+
+## Décisions
+
+| Décision | Alternatives écartées | Raison |
+|---|---|---|
+| SQLite sur volume Docker | PostgreSQL | Un seul processus, faible volume |
+
+## Exigences non fonctionnelles
+
+| Exigence | Cible | Source | Mesure |
+|---|---|---|---|
+| Latence d'une exécution | < 30 s | **Hypothèse** | `runs.duration_s` |
+| Coût mensuel | < 20 € | brief | `runs.cost_eur` |
+
+## Dimensionnement et pannes
+
+| Dépendance | En panne | Reprise | Alerte |
+|---|---|---|---|
+| API Claude | exécution marquée `failed` | relance manuelle | log `run_failed` |
 """
+)
 
 _FIXED = {
     "README.md": "# Démonstration\n\n```bash\ndocker compose up -d\n```\n",
@@ -205,11 +293,17 @@ class _SlowStream(_FakeStream):
 class _DemoMessages:
     @asynccontextmanager
     async def stream(self, **kwargs) -> AsyncIterator[_FakeStream]:
-        if _is_build(kwargs):
+        if _is_review(kwargs):
+            yield _FakeStream(msg(tool("report_review", {"findings": []})))
+        elif _is_build(kwargs):
             await asyncio.sleep(_BUILD_DELAY)
             yield _FakeStream(_demo_build(kwargs["messages"]))
         else:
             yield _SlowStream(_demo_discovery(kwargs["messages"]))
+
+
+def _is_review(kwargs: dict) -> bool:
+    return any(t["name"] == "report_review" for t in kwargs["tools"])
 
 
 def _is_build(kwargs: dict) -> bool:

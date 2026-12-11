@@ -6,7 +6,7 @@ import logging
 import time
 from typing import Any
 
-from app import blueprints, config, llm, prompts, storage, tools
+from app import blueprints, config, llm, prompts, review, storage, tools
 from app.logging_setup import log
 
 logger = logging.getLogger(__name__)
@@ -329,10 +329,51 @@ def _finish(session: dict, summary: dict, turns: int, started: float) -> None:
     storage.save(session)
 
 
+async def _review_round(session: dict, rounds: list[list[dict] | None]) -> bool:
+    """Revue adverse après un finalize accepté ; vrai si l'agent doit corriger avant de finaliser."""
+    _touch(session, review=review.REVIEW_LABEL)
+    storage.add_event(session, "build", review.REVIEW_LABEL)
+    storage.save(session)
+    try:
+        findings = await review.review(session)
+    finally:
+        _touch(session, review=None)
+    rounds.append(findings)
+    blockers = review.blocking(findings or [])
+    # La revue elle-même a pu épuiser le budget : plus de correction possible, on livre en le disant.
+    broke = bool(blockers) and session["build_tokens"] > config.MAX_BUILD_TOKENS_TOTAL
+    todo = bool(blockers) and not broke and len(rounds) <= config.REVIEW_MAX_ROUNDS
+    note = review.NOT_FIXED if broke else ""
+    review.write_report(session, rounds, remaining=bool(blockers) and not todo, note=note)
+    if findings is None:
+        storage.add_event(session, "note", review.NOT_CONCLUDED)
+    if note:
+        storage.add_event(session, "note", note)
+    if todo:
+        # Le dernier message est le `user` des tool_result : le texte vient après, sans 2e message user.
+        session["build_messages"][-1]["content"].append({"type": "text", "text": review.feedback(findings)})
+        storage.add_event(session, "note", f"Revue de sécurité : {len(blockers)} point(s) bloquant(s)")
+    storage.save(session)
+    return todo
+
+
+def _skip_review(session: dict, rounds: list[list[dict] | None]) -> None:
+    """Budget épuisé : le dossier est livré, le rapport et les événements disent ce qui n'est pas relu."""
+    note = review.FIX_NOT_REREAD if rounds else review.NO_BUDGET
+    review.write_report(session, rounds, note=note)
+    storage.add_event(session, "note", note)
+
+
 async def _loop(session: dict) -> None:
     started = time.monotonic()
+    rounds: list[list[dict] | None] = []
     for turn in range(1, config.MAX_BUILD_TURNS + 1):
         summary = await _turn(session, turn)
+        if summary is not None and review.enabled(session["level"]):
+            if session["build_tokens"] > config.MAX_BUILD_TOKENS_TOTAL:
+                _skip_review(session, rounds)
+            elif await _review_round(session, rounds):
+                summary = None
         if summary is not None:
             _finish(session, summary, turn, started)
             return

@@ -8,6 +8,11 @@
 - Estimation de progression par niveau : nombre de fichiers attendus moyen (POC 25, Équipe 50, Production 70), jamais inférieur aux fichiers obligatoires du blueprint ; « estimation dépassée » au-delà de 95 %.
 - Validateur : règles V14 (compose `equipe`/`production` durci : `cap_drop: [ALL]`, `no-new-privileges`, `read_only: true`), V15 (événements du runbook présents dans le code), V16 (pas de `Bash(cat:*)`, `curl`, `wget`, `node`, `npm`, `npx`, `WebFetch`, `WebSearch` autorisés sans justification).
 - Prompt de construction : section « Durcissement du dossier généré ».
+- Diagrammes professionnels : section « Diagrammes » du prompt de construction (12 styles, chacun avec sa forme : pilule début/fin, hexagone agent, losange décision ou validation humaine, cylindre base, document, double bord système externe, parallélogramme entrée/sortie, délai ; flèches épaisse / simple / pointillée ; couleurs `classDef` écrites dans chaque schéma ; ligne « Légende » sous chaque schéma ; zoom `%% zoom: ID` sur une forme). Process mapping sans couloirs `subgraph`.
+- Aperçu : thème Mermaid `base` aux couleurs de la grammaire (ajoutées si le fichier ne les définit pas), légende dessinée à partir des formes et des traits présents, formes à zoomer marquées d'un « + » et ouvertes sous le schéma (souris ou clavier).
+- Validateur : règle V17 (dans `docs/02-process-mapping.md` et `docs/03-architecture.md`, chaque flowchart utilise les styles de la grammaire, définit leurs couleurs et est suivi d'une légende ; dans tous les `.md`, chaque zoom est un flowchart qui vise une forme du schéma précédent).
+- Prompt de construction : section « Niveau poc » (aucun document hors plan, documents courts, observabilité réduite sans Langfuse ni OpenTelemetry, aucun mécanisme non demandé) ; le juge des évals de dossier ne compte plus le socle imposé à tous les niveaux comme une surcharge.
+- Conception du système dans `docs/03-architecture.md` : modèle de données, interfaces et décisions à tous les niveaux ; exigences non fonctionnelles et pannes en `equipe` ; dimensionnement en `production`. Validateur : règle V23 (titres de ces sections présents selon le niveau).
 
 ### Corrigé
 
