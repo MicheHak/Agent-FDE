@@ -1,0 +1,28 @@
+[
+  {
+    "name": "report_review",
+    "description": "Rend les constats de la revue adverse du dossier. Liste vide si rien de défendable.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "findings": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "properties": {
+              "severity": {"type": "string", "enum": ["blocking", "warning"]},
+              "perspective": {"type": "string", "enum": ["attaquant", "utilisateur"]},
+              "point": {"type": "integer", "minimum": 1, "maximum": 9},
+              "file": {"type": "string"},
+              "description": {"type": "string"},
+              "fix": {"type": "string"}
+            },
+            "required": ["severity", "perspective", "point", "description", "fix"]
+          }
+        }
+      },
+      "required": ["findings"]
+    }
+  }
+]

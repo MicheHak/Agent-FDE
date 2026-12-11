@@ -8,6 +8,8 @@ from pathlib import Path
 
 import yaml
 
+from app import untrusted_rules
+
 _RESOURCE = Path(__file__).parent / "resources" / "blueprints.json"
 
 PROCESS_DOC = "docs/02-process-mapping.md"
@@ -119,19 +121,30 @@ def _v1_required(files: Files, level: str) -> list[str]:
     ]
 
 
-def _mermaid_blocks(text: str) -> list[list[str]]:
-    blocks: list[list[str]] = []
+def _mermaid_spans(text: str) -> list[tuple[list[str], list[str]]]:
+    """Chaque bloc Mermaid, avec les lignes qui le suivent jusqu'au bloc de code suivant."""
+    spans: list[tuple[list[str], list[str]]] = []
     current: list[str] | None = None
+    after: list[str] | None = None  # lignes qui suivent le dernier bloc, None après un autre bloc de code
     for line in text.split("\n"):
         if current is None:
             if line.strip() == "```mermaid":
                 current = []
+            elif line.strip().startswith("```"):
+                after = None
+            elif after is not None:
+                after.append(line)
         elif line.strip() == "```":
-            blocks.append(current)
+            after = []
+            spans.append((current, after))
             current = None
         else:
             current.append(line)
-    return blocks
+    return spans
+
+
+def _mermaid_blocks(text: str) -> list[list[str]]:
+    return [block for block, _ in _mermaid_spans(text)]
 
 
 def _first_line(block: list[str]) -> str:
@@ -334,14 +347,134 @@ def _v13_mermaid(files: Files, level: str) -> list[str]:
     ]
 
 
+_STYLED_DOCS = (PROCESS_DOC, ARCHI_DOC)
+_GRAMMAR = (
+    *("start", "finish", "human", "agent", "service", "decision"),
+    *("approval", "db", "doc", "ext", "io", "wait"),
+)
+_STYLE_USE = re.compile(r":::\s*([A-Za-z_][\w-]*)")
+_CLASS_LINE = re.compile(r"^\s*class\s+[\w,\s]+?\s+([A-Za-z_][\w-]*)\s*;?\s*$")
+_CLASS_DEF = re.compile(r"^\s*classDef\s+([\w,-]+)")
+_ZOOM = re.compile(r"^\s*%%\s*zoom:\s*([A-Za-z_]\w*)\s*$")
+_IDENT = re.compile(r"[A-Za-z_]\w*")
+
+
+def _is_flowchart(block: list[str]) -> bool:
+    return _first_line(block).startswith(("flowchart", "graph"))
+
+
+def _code_lines(block: list[str]) -> list[str]:
+    """Lignes hors commentaires, libellés entre guillemets retirés."""
+    return [re.sub(r'"[^"]*"', "", line) for line in block if not line.strip().startswith("%%")]
+
+
+def _zoom_target(block: list[str]) -> str | None:
+    return next((m.group(1) for line in block if (m := _ZOOM.match(line))), None)
+
+
+def _style_problems(block: list[str], after: list[str]) -> list[str]:
+    lines = _code_lines(block)
+    used = {m for line in lines for m in _STYLE_USE.findall(line)}
+    used |= {m.group(1) for line in lines if (m := _CLASS_LINE.match(line))}
+    if not used:
+        return ["aucune forme de la grammaire (:::agent, :::db…)"]
+    defined = {name for line in lines if (m := _CLASS_DEF.match(line)) for name in m.group(1).split(",")}
+    problems = [f"style inconnu ({name})" for name in sorted(used - set(_GRAMMAR) - defined)]
+    missing = sorted((used & set(_GRAMMAR)) - defined)
+    if missing:
+        problems.append(f"couleurs manquantes (classDef {', '.join(missing)})")
+    head = [line.strip().lstrip("*_ ") for line in after if line.strip()][:2]
+    if not any(line.startswith("Légende") for line in head):
+        problems.append("légende manquante sous le diagramme")
+    return problems
+
+
+def _zoom_problems(blocks: list[list[str]]) -> dict[int, str]:
+    """Index du bloc → problème, pour chaque zoom sans forme correspondante."""
+    problems: dict[int, str] = {}
+    parent: set[str] | None = None
+    for index, block in enumerate(blocks):
+        target = _zoom_target(block)
+        if target is None:
+            ids = {word for line in _code_lines(block) for word in _IDENT.findall(line)}
+            parent = ids if _is_flowchart(block) else None
+        elif not _is_flowchart(block):
+            problems[index] = "un zoom doit être un flowchart"
+        elif parent is None or target not in parent:
+            problems[index] = f"zoom vers une forme absente ({target})"
+    return problems
+
+
+def _v17_diagram_grammar(files: Files, level: str) -> list[str]:
+    errors = []
+    for path, text in _readable(files, ".md"):
+        spans = _mermaid_spans(text)
+        zooms = _zoom_problems([block for block, _ in spans])
+        for index, (block, after) in enumerate(spans):
+            problems = [zooms[index]] if index in zooms else []
+            if path in _STYLED_DOCS and _is_flowchart(block):
+                problems += _style_problems(block, after)
+            errors += [f"{path}, diagramme {index + 1} : {problem}" for problem in problems]
+    return errors
+
+
+_HEADING = re.compile(r"^#{2,4}\s+(.+)$", re.MULTILINE)
+# Sections de conception attendues dans docs/03 : (motif du titre, nom affiché, niveaux).
+_DESIGN_SECTIONS = (
+    (r"mod[eè]le de donn[ée]es", "Modèle de données", ("poc", "equipe", "production")),
+    (r"interfaces", "Interfaces", ("poc", "equipe", "production")),
+    (r"d[ée]cisions", "Décisions", ("poc", "equipe", "production")),
+    (r"exigences non fonctionnelles", "Exigences non fonctionnelles", ("equipe", "production")),
+    (r"pannes", "Dimensionnement et pannes", ("equipe", "production")),
+    (r"dimensionnement", "Dimensionnement et pannes", ("production",)),
+)
+
+
+def _v23_system_design(files: Files, level: str) -> list[str]:
+    text = files.get(ARCHI_DOC)
+    if text is None:
+        return []
+    headings = " | ".join(h.lower() for h in _HEADING.findall(text))
+    missing = [
+        name
+        for pattern, name, levels in _DESIGN_SECTIONS
+        if level in levels and not re.search(pattern, headings)
+    ]
+    if not missing:
+        return []
+    names = ", ".join(f"« {name} »" for name in dict.fromkeys(missing))
+    return [f"{ARCHI_DOC} : section de conception manquante ({names}), voir « Conception du système »"]
+
+
 _HARDENED_LEVELS = ("equipe", "production")
 RUNBOOK = "docs/08-runbook.md"
 _INLINE_CODE = re.compile(r"`([^`\n]+)`")
 _SNAKE_EVENT = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)+")
 _DOTTED_EVENT = re.compile(r"[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+")
 _FILE_SUFFIXES = {
-    "py", "md", "json", "jsonl", "yml", "yaml", "log", "env", "txt", "sh", "db", "sqlite",
-    "toml", "cfg", "ini", "html", "js", "css", "lock", "example", "conf", "csv", "sql",
+    "py",
+    "md",
+    "json",
+    "jsonl",
+    "yml",
+    "yaml",
+    "log",
+    "env",
+    "txt",
+    "sh",
+    "db",
+    "sqlite",
+    "toml",
+    "cfg",
+    "ini",
+    "html",
+    "js",
+    "css",
+    "lock",
+    "example",
+    "conf",
+    "csv",
+    "sql",
 }
 _RISKY_TOOLS = re.compile(
     r"Bash\(cat:\*\)|Bash\((?:curl|wget|nc|ssh|npx?|node|npm|pnpm|yarn):\*\)|\bWebFetch\b|\bWebSearch\b"
@@ -449,7 +582,7 @@ def _v16_risky_tools(files: Files, level: str) -> list[str]:
                 key = deny or allow
                 if key and not (deny and allow and allow.start() < deny.start()):
                     kind = scope = "deny" if deny else "allow"
-                    rest = line[key.end():]
+                    rest = line[key.end() :]
                     yaml_indent = _indent(line) if line.rstrip().endswith(":") else None
                     depth, cont = _span_continues(rest, 0, yaml_indent)
                     if not cont:
@@ -480,6 +613,13 @@ _RULES = (
     _v14_compose_hardened,
     _v15_runbook_events,
     _v16_risky_tools,
+    _v17_diagram_grammar,
+    untrusted_rules.v18_resource_limits,
+    untrusted_rules.v19_sandbox_secrets,
+    untrusted_rules.v20_pinned_images,
+    untrusted_rules.v21_isolation_proofs,
+    untrusted_rules.v22_redos,
+    _v23_system_design,
 )
 
 
