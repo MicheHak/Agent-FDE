@@ -192,7 +192,7 @@ Le serveur ajoute lui-même la ligne d'avancement (`*Découverte · niveau X · 
 
 **Écart aux specs** : règle **V23** ajoutée au validateur. Message : `docs/03-architecture.md : section de conception manquante (« … »), voir « Conception du système »`. Titres attendus : « Modèle de données », « Interfaces », « Décisions » ; « Exigences non fonctionnelles » et un titre contenant « pannes » en `equipe` et `production` ; un titre contenant « dimensionnement » en `production`.
 
-**Effet mesuré** : non mesuré sur une construction réelle (environ 1 300 000 tokens en `poc`) : à décider par l'humain. Tests unitaires et e2e réussis.
+**Effet mesuré** (2026-12-11) : construction `poc` réelle (`evals/reports/20261211-112609`, rapport copié dans `docs/evals/dossier-poc-2026-12-11-conception.md`) : verdict **RÉUSSI**, 1 635 845 tokens, 53 min ; X1, X3, X5 réussis, X4 non exécutable, 1 rejet de `finalize` ; 8 documents (plan seul), 39 fichiers, 121 Ko. `docs/03-architecture.md` contient « Modèle de données » (4 tables), « Interfaces » (4 routes et 2 tâches planifiées) et « Décisions » (2) ; tables et routes identiques au code (`CREATE TABLE`, `@app.get/post`). Juge recalibré : toutes les notes à 4, dont `proportionnalite` (les sections de conception ne l'ont pas fait baisser). Défauts relevés sans effet sur les seuils : boucle « Collecte échouée ? » du to-be absente du code, `make run` et `POST /runs` divergents dans le README, compose poc non durci (le durcissement est réservé à `equipe` et `production`).
 
 ## Définition de fini
 
