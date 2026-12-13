@@ -439,3 +439,17 @@ def test_v23_system_design_by_level(dossier):
     assert blueprints._v23_system_design({ARCHI: "# Architecture\n"}, "poc") == [
         message.format("« Modèle de données », « Interfaces », « Décisions »")
     ]
+
+
+@pytest.mark.parametrize(
+    ("script", "flagged"),
+    [
+        ('claude -p --allowedTools "Read" \\\n  --disallowedTools "Bash(curl:*) WebFetch"\n', []),
+        ('claude -p \\\n  --allowedTools "Read Bash(cat:*)" \\\n  --disallowedTools "WebFetch"\n', [2]),
+        ('claude -p --allowedTools "Read" \\\n  "Bash(cat:*)" \\\n  --model x\n', [2]),
+        ('claude -p --allowedTools "Read" \\\n  --model x \\\n  "WebFetch"\n', []),
+    ],
+)
+def test_v16_shell_backslash_continuation(script, flagged):
+    got = blueprints._v16_risky_tools({"run.sh": script}, "equipe")
+    assert [int(e.split(" ligne ")[1].split(" : ")[0]) for e in got] == flagged

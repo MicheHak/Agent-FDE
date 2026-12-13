@@ -16,6 +16,7 @@
 
 ### Corrigé
 
+- V16 ne signale plus les outils d'une option `--disallowedTools` placée après `--allowedTools` sur une ligne de commande shell coupée par un antislash : une nouvelle option ferme la liste.
 - Revue adverse : si les corrections qu'elle demande épuisent le budget ou le nombre de tours, le dossier est livré tel quel quand il passe encore le validateur, au lieu de finir en erreur.
 - V21 accepte tout script placé sous `tests/integration/`, comme le demande le prompt de construction.
 - V18 ne plante plus sur un `docker-compose.yml` dont `deploy` ou `resources` n'est pas un objet.

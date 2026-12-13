@@ -572,6 +572,10 @@ def _v16_risky_tools(files: Files, level: str) -> list[str]:
                 item = line.strip()
                 if item and not (_indent(line) > yaml_indent or item.startswith("- ")):
                     kind, depth, yaml_indent = None, 0, None
+            if kind and depth == 0 and yaml_indent is None:
+                # Suite par antislash (commande shell) : une nouvelle clé ou option ferme la liste.
+                if _DENY_KEY.search(line) or _ALLOW_KEY.search(line) or line.lstrip().startswith("-"):
+                    kind = None
             scope, rest = kind, line
             if kind:
                 depth, cont = _span_continues(line, depth, yaml_indent)
