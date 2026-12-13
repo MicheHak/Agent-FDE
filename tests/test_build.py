@@ -1,12 +1,13 @@
 import asyncio
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import anthropic
 import pytest
 
 from app import blueprints, build, config, llm, prompts, storage, tools
-from app.fake_llm import FakeClient, demo_dossier_files, msg, text, tool
+from app.fake_llm import FakeClient, FakeUsage, demo_dossier_files, msg, text, tool
 
 BRIEF = json.loads((Path(__file__).parents[1] / "specs/examples/brief-poc.json").read_text(encoding="utf-8"))
 SUMMARY = {
@@ -33,6 +34,9 @@ def writes():
         for path, content in demo_dossier_files("poc").items()
         if path != tools.SERVER_MANAGED
     ]
+
+
+CLEAN_REVIEW = msg(tool("report_review", {"findings": []}))
 
 
 def finalize():
@@ -307,8 +311,198 @@ async def test_fake_client_fixes_unhardened_compose():
     soft = dict(files, **{"docker-compose.yml": "services:\n  app:\n    build: .\n"})
     first = [tool("write_file", {"path": p, "content": c}) for p, c in soft.items()]
     fix = tool("write_file", {"path": "docker-compose.yml", "content": files["docker-compose.yml"]})
-    _, s = await run([msg(*first, finalize()), msg(fix, finalize())], session)
+    _, s = await run([msg(*first, finalize()), msg(fix, finalize()), CLEAN_REVIEW], session)
     blocks = s["build_messages"][2]["content"]
     result = next(b for b in blocks if b["type"] == "tool_result" and b["is_error"])
     assert "durcissement manquant" in result["content"]
     assert s["phase"] == "done"
+
+
+BLOCKER = {
+    "severity": "blocking",
+    "perspective": "attaquant",
+    "point": 3,
+    "file": "app/runner.py",
+    "description": "Le jeton du modèle est lisible par le bac à sable.",
+    "fix": "Utiliser un relais d'authentification.",
+}
+
+
+async def equipe_session():
+    session = new_building_session()
+    session["level"] = "equipe"
+    storage.save(session)
+    files = {p: c for p, c in demo_dossier_files("equipe").items() if p != tools.SERVER_MANAGED}
+    return session, [tool("write_file", {"path": p, "content": c}) for p, c in files.items()]
+
+
+async def test_review_blocking_finding_then_fix_then_done():
+    session, writes_ = await equipe_session()
+    fix = tool("write_file", {"path": "app/fix.py", "content": '"""Relais."""\n'})
+    script = [
+        msg(*writes_, finalize()),
+        msg(tool("report_review", {"findings": [BLOCKER]})),
+        msg(fix, finalize()),
+        CLEAN_REVIEW,
+    ]
+    client, s = await run(script, session)
+    assert s["phase"] == "done" and len(client.calls) == 4
+    assert client.calls[1]["tools"][0]["name"] == "report_review"
+    assert_alternates(s["build_messages"])
+    feedback = s["build_messages"][2]["content"]
+    assert (
+        feedback[0]["type"] == "tool_result" and "revue de sécurité a refusé" in feedback[-1]["text"].lower()
+    )
+    assert "relais d'authentification" in feedback[-1]["text"]
+    assert "Revue de sécurité…" in event_texts(s, "build")
+    assert "docs/revue-adverse.md" in [f["path"] for f in s["files"]]
+    report = (storage.out_dir(s["id"]) / "docs/revue-adverse.md").read_text(encoding="utf-8")
+    assert "Tour 1" in report and "Tour 2" in report and "bloquants subsistent" not in report
+    assert s["build_progress"]["review"] is None
+    assert s["build_tokens"] > 0
+
+
+async def test_review_disabled_keeps_behaviour(monkeypatch):
+    monkeypatch.setattr(config, "ADVERSARIAL_REVIEW", "off")
+    session, writes_ = await equipe_session()
+    client, s = await run([msg(*writes_, finalize())], session)
+    assert s["phase"] == "done" and len(client.calls) == 1
+    assert "docs/revue-adverse.md" not in [f["path"] for f in s["files"]]
+
+
+async def test_review_skipped_for_poc():
+    client, s = await run(full_script())
+    assert s["phase"] == "done" and len(client.calls) == 4
+
+
+async def test_review_rounds_are_capped(monkeypatch):
+    monkeypatch.setattr(config, "REVIEW_MAX_ROUNDS", 1)
+    session, writes_ = await equipe_session()
+    blocked = msg(tool("report_review", {"findings": [BLOCKER]}))
+    script = [msg(*writes_, finalize()), blocked, msg(finalize()), blocked]
+    client, s = await run(script, session)
+    assert s["phase"] == "done" and len(client.calls) == 4
+    report = (storage.out_dir(s["id"]) / "docs/revue-adverse.md").read_text(encoding="utf-8")
+    assert "bloquants subsistent" in report
+
+
+async def test_review_warning_only_does_not_block():
+    session, writes_ = await equipe_session()
+    warn = dict(BLOCKER, severity="warning")
+    client, s = await run(
+        [msg(*writes_, finalize()), msg(tool("report_review", {"findings": [warn]}))], session
+    )
+    assert s["phase"] == "done" and len(client.calls) == 2
+
+
+def review_report(session):
+    return (storage.out_dir(session["id"]) / "docs/revue-adverse.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        msg(text("Le dossier me paraît correct.")),
+        msg(tool("report_review", {})),
+        msg(tool("report_review", {"findings": "aucun"})),
+        msg(tool("report_review", {"findings": [{"severity": "blocking"}]})),
+        msg(tool("report_review", {"findings": []}), stop_reason="max_tokens"),
+    ],
+    ids=["texte", "input-vide", "pas-une-liste", "constats-illisibles", "coupee"],
+)
+async def test_review_unusable_reply_is_retried_then_reported(reply):
+    session, writes_ = await equipe_session()
+    client, s = await run([msg(*writes_, finalize()), reply, reply], session)
+    assert s["phase"] == "done" and len(client.calls) == 3
+    report = review_report(s)
+    assert "n'a pas abouti" in report and "Aucun constat" not in report
+    assert any("n'a pas abouti" in t for t in event_texts(s, "note"))
+
+
+async def test_review_retry_succeeds():
+    session, writes_ = await equipe_session()
+    script = [msg(*writes_, finalize()), msg(tool("report_review", {})), CLEAN_REVIEW]
+    client, s = await run(script, session)
+    assert s["phase"] == "done" and len(client.calls) == 3
+    assert "Aucun constat" in review_report(s) and "n'a pas abouti" not in review_report(s)
+
+
+def costly(message, tokens):
+    return replace(message, usage=FakeUsage(input_tokens=tokens))
+
+
+async def test_review_skipped_for_budget_is_reported(monkeypatch):
+    monkeypatch.setattr(config, "MAX_BUILD_TOKENS_TOTAL", 10_000)
+    session, writes_ = await equipe_session()
+    client, s = await run([costly(msg(*writes_, finalize()), 20_000)], session)
+    assert s["phase"] == "done" and len(client.calls) == 1
+    assert "La revue n'a pas eu lieu faute de budget" in review_report(s)
+    assert any("faute de budget" in t for t in event_texts(s, "note"))
+
+
+async def test_review_fix_not_reread_for_budget_is_reported(monkeypatch):
+    monkeypatch.setattr(config, "MAX_BUILD_TOKENS_TOTAL", 10_000)
+    session, writes_ = await equipe_session()
+    script = [
+        msg(*writes_, finalize()),
+        msg(tool("report_review", {"findings": [BLOCKER]})),
+        costly(msg(finalize()), 20_000),
+    ]
+    client, s = await run(script, session)
+    assert s["phase"] == "done" and len(client.calls) == 3
+    report = review_report(s)
+    assert "Tour 1" in report and "corrections n'ont pas été relues faute de budget" in report
+    assert any("faute de budget" in t for t in event_texts(s, "note"))
+
+
+async def test_review_blocking_over_budget_still_delivers(monkeypatch):
+    monkeypatch.setattr(config, "MAX_BUILD_TOKENS_TOTAL", 10_000)
+    session, writes_ = await equipe_session()
+    script = [
+        msg(*writes_, finalize()),
+        costly(msg(tool("report_review", {"findings": [BLOCKER]})), 20_000),
+    ]
+    client, s = await run(script, session)
+    assert s["phase"] == "done" and len(client.calls) == 2
+    report = review_report(s)
+    assert BLOCKER["description"] in report
+    assert "constats bloquants subsistent faute de budget" in report
+    assert any("subsistent faute de budget" in t for t in event_texts(s, "note"))
+
+
+async def test_review_fix_out_of_budget_delivers_valid_dossier(monkeypatch):
+    monkeypatch.setattr(config, "MAX_BUILD_TOKENS_TOTAL", 10_000)
+    session, writes_ = await equipe_session()
+    fix = tool("write_file", {"path": "app/fix.py", "content": '"""Relais."""\n'})
+    script = [
+        msg(*writes_, finalize()),
+        msg(tool("report_review", {"findings": [BLOCKER]})),
+        costly(msg(fix), 20_000),
+    ]
+    client, s = await run(script, session)
+    assert s["phase"] == "done" and len(client.calls) == 3
+    assert "corrections demandées par la revue n'ont pas été terminées" in review_report(s)
+    assert any("n'ont pas été terminées" in t for t in event_texts(s, "note"))
+
+
+async def test_review_fix_out_of_turns_delivers_valid_dossier(monkeypatch):
+    monkeypatch.setattr(config, "MAX_BUILD_TURNS", 2)
+    session, writes_ = await equipe_session()
+    fix = tool("write_file", {"path": "app/fix.py", "content": '"""Relais."""\n'})
+    script = [msg(*writes_, finalize()), msg(tool("report_review", {"findings": [BLOCKER]})), msg(fix)]
+    client, s = await run(script, session)
+    assert s["phase"] == "done" and len(client.calls) == 3
+    assert "bloquants subsistent" in review_report(s)
+
+
+async def test_review_fix_breaking_dossier_out_of_budget_fails(monkeypatch):
+    monkeypatch.setattr(config, "MAX_BUILD_TOKENS_TOTAL", 10_000)
+    session, writes_ = await equipe_session()
+    broken = tool("delete_file", {"path": "README.md"})
+    script = [
+        msg(*writes_, finalize()),
+        msg(tool("report_review", {"findings": [BLOCKER]})),
+        costly(msg(broken), 20_000),
+    ]
+    client, s = await run(script, session)
+    assert s["phase"] == "error" and s["error"] == build.BUDGET_ERROR

@@ -337,6 +337,65 @@ def test_invalid_diagram_shows_source_and_warning(browser, tmp_path, monkeypatch
         page.close()
 
 
+ZOOM_DOC = """# Processus
+
+```mermaid
+flowchart LR
+  S(["Demande"]):::start ==> AG{{"Préparer"}}:::agent ==> V{"Valider"}:::approval
+  AG -.-> DB[("Historique")]:::db
+```
+
+**Légende** : texte écrit par le modèle.
+
+#### Zoom : Préparer
+
+```mermaid
+flowchart LR
+  %% zoom: AG
+  I[/"Demande"/]:::io ==> L{{"Lire"}}:::agent
+```
+
+**Légende** : autre texte.
+
+Suite du document.
+"""
+
+
+def test_diagram_legend_and_zoom(browser, tmp_path, monkeypatch):
+    """Grammaire des diagrammes : légende dessinée, couleurs ajoutées, zoom à la souris et au clavier."""
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    session = storage.new_session()
+    session.update(phase="done", files=[{"path": "process.md", "bytes": len(ZOOM_DOC)}])
+    storage.save(session)
+    out = storage.out_dir(session["id"])
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "process.md").write_text(ZOOM_DOC, encoding="utf-8")
+    with server(tmp_path) as url:
+        page = new_page(browser, url)
+        page.click('#file-list button[data-path="process.md"]')
+        body = page.locator("#preview-body")
+        node = body.locator("g.zoomable")
+        expect(node).to_have_count(1, timeout=15_000)
+        legend = body.locator(".diagram-block > .diagram-legend")
+        labels = ("Début", "Action de l'agent IA", "Validation humaine", "Base de données")
+        labels += ("Cliquer pour le détail",)
+        for label in labels:
+            expect(legend).to_contain_text(label)
+        expect(body).not_to_contain_text("texte écrit par le modèle")
+        expect(body).not_to_contain_text("Zoom : Préparer")
+        expect(body).to_contain_text("Suite du document.")
+        node.click()
+        expect(body.locator(".diagram-zoom-head strong")).to_have_text("Zoom : Préparer")
+        expect(body.locator(".diagram-zoom .diagram-legend")).to_contain_text("Entrée / sortie")
+        body.locator(".diagram-zoom-head button").click()
+        expect(body.locator(".diagram-zoom")).to_have_count(0)
+        expect(node).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(body.locator(".diagram-zoom .diagram svg")).to_be_visible()
+        assert page.errors == []
+        page.close()
+
+
 @pytest.mark.parametrize(("days", "text"), [("90", "Projets conservés 90 jours"), ("0", "")])
 def test_retention_is_shown_under_the_project_list(browser, tmp_path, days, text):
     """US-12 CA2 : la durée de conservation figure au bas de la liste, si elle est définie."""

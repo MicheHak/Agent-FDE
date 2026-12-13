@@ -10,7 +10,7 @@ Agent FDE (Forward Deployed Engineer) est une application web auto-hébergée. E
 - Entretien en streaming, récapitulatif validé par vous avant toute construction.
 - Questions à choix pendant l'entretien (boutons, cases, curseur, oui/non, « Autre… ») pour écrire le moins possible.
 - Construction suivie en direct : bandeau de progression (temps écoulé, étape, fichiers écrits, pourcentage estimé selon le niveau), alerte en cas d'inactivité ou de connexion perdue.
-- Dossier contrôlé par un validateur (règles V1 à V16 : structure, sécurité du compose, permissions de l'agent généré), modifiable ensuite.
+- Dossier contrôlé par un validateur (règles V1 à V23 : structure, sécurité du compose, permissions de l'agent généré, grammaire des diagrammes, exécution de contenu non fiable, sections de conception du système), modifiable ensuite.
 - FastAPI (un seul worker Uvicorn), front sans étape de build, Docker et Caddy, modèles Anthropic.
 
 ## Captures d'écran
@@ -63,6 +63,8 @@ Les variables se règlent dans `.env`. Après un changement : `docker compose up
 | `BUILD_MAX_TOKENS` | `16000` | Sortie maximale par appel en construction |
 | `MAX_BUILD_TURNS` | `90` | Tours maximum d'une construction |
 | `MAX_BUILD_TOKENS_TOTAL` | `2000000` | Budget de tokens non mis en cache par construction |
+| `ADVERSARIAL_REVIEW` | `on` | Revue adverse avant livraison (niveaux `equipe` et `production`) : un second appel du modèle relit le dossier comme un attaquant et comme un utilisateur ; `off` la désactive. Coût : un appel (dossier entier en entrée) par tour de revue, compté dans `MAX_BUILD_TOKENS_TOTAL`. Une réponse inexploitable est relancée une fois ; si la revue n'aboutit pas ou si le budget est épuisé (y compris par la revue elle-même, constats bloquants non corrigés), le dossier est livré et le rapport le dit. Si les corrections demandées épuisent le budget ou le nombre de tours, le dossier est livré tel quel s'il passe encore le validateur, sinon la construction s'arrête en erreur (« Reprendre ») |
+| `REVIEW_MAX_ROUNDS` | `2` | Nombre maximal de corrections demandées par la revue ; le rapport est joint au dossier (`docs/revue-adverse.md`) |
 | `MAX_CONCURRENT_BUILDS` | `2` | Constructions simultanées |
 | `MAX_FILES` | `150` | Fichiers maximum par dossier |
 | `MAX_FILE_BYTES` | `250000` | Taille maximale d'un fichier généré |
@@ -147,7 +149,7 @@ Le coût d'une construction est borné par `MAX_BUILD_TOKENS_TOTAL` et `MAX_BUIL
 - La limite de 5 tentatives par minute ne porte que sur la connexion, pas sur les autres routes.
 - Non vérifié à ce jour : le déploiement sur un VPS avec un nom de domaine (HTTPS) (voir [PROGRESS.md](PROGRESS.md)).
 - Dernière évaluation d'entretien (questions à choix) en échec sur l'expérience utilisateur : tours sans texte autour des questions à choix, à corriger dans le prompt de découverte.
-- Règles V14 à V16 du validateur et estimation de progression : couvertes par les tests, pas encore mesurées sur une construction réelle.
+- Règles V14 à V23 du validateur (V17 mesurée une fois en `poc`), sections de conception du système et estimation de progression : couvertes par les tests, pas encore mesurées sur une construction réelle.
 
 ## Développement
 

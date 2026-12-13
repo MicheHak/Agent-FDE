@@ -152,6 +152,20 @@ button { font: inherit; cursor: pointer; }
 .modal-body { overflow: auto; padding: 14px 18px; }
 .modal-body pre { background: #f1efe9; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; overflow-x: auto; font: 13px/1.5 var(--mono); }
 .modal-body svg { max-width: 100%; height: auto; }
+/* Schémas : fond blanc, légende dessinée, formes à zoomer */
+.diagram-block { margin: 12px 0 18px; padding: 12px 14px; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); }
+.diagram { overflow-x: auto; }
+.diagram svg { display: block; margin: 0 auto; }
+.diagram-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-2); }
+.diagram-legend strong { width: 100%; color: var(--text); }
+.diagram-legend > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.modal-body .diagram-legend svg { width: 34px; height: 22px; flex: none; max-width: none; }
+g.zoomable { cursor: pointer; }
+g.zoomable:focus { outline: none; }
+g.zoomable:hover > :first-child, g.zoomable:focus-visible > :first-child, g.zoomable.on > :first-child { filter: drop-shadow(0 0 4px rgba(15, 92, 77, .7)); }
+.diagram-zoom { margin-top: 12px; padding: 12px 14px; border: 2px solid var(--accent); border-radius: var(--radius); }
+.diagram-zoom-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.diagram-zoom-head .btn { min-height: 44px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 .btn-danger:hover { background: var(--danger); }
