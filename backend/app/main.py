@@ -130,8 +130,50 @@ def _same_secret(given: str) -> bool:
     return hmac.compare_digest(given.encode("utf-8"), config.ACCESS_PASSWORD.encode("utf-8"))
 
 
+TOO_MANY_FAILURES = "Trop de tentatives de connexion. Réessayez dans une minute."
+
+
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else ""
+
+
+def _recent_failures(request: Request, ip: str) -> list[float]:
+    """Échecs de cette adresse dans la fenêtre ; une adresse sans échec récent est oubliée."""
+    failures: dict[str, list[float]] = request.app.state.login_failures
+    now = time.monotonic()
+    recent = [t for t in failures.get(ip, []) if now - t < LOGIN_WINDOW_SECONDS]
+    if recent:
+        failures[ip] = recent
+    else:
+        failures.pop(ip, None)
+    return recent
+
+
+def _check_not_blocked(request: Request, ip: str) -> None:
+    if len(_recent_failures(request, ip)) >= LOGIN_MAX_FAILURES:
+        raise HTTPException(429, TOO_MANY_FAILURES)
+
+
+def _record_failure(request: Request, ip: str, route: str) -> None:
+    request.app.state.login_failures.setdefault(ip, []).append(time.monotonic())
+    log(logger, "auth.failed", level=logging.WARNING, ip=ip, route=route)
+
+
 def require_auth(request: Request) -> None:
-    if config.ACCESS_PASSWORD and not _same_secret(request.headers.get("X-Access-Token", "")):
+    """Mot de passe de chaque requête privée, sous la même limite que `/api/login`.
+
+    Un mot de passe faux compte comme une tentative : sans cela, l'en-tête
+    X-Access-Token permettrait d'essayer des mots de passe sans limite (menace M1).
+    Un en-tête absent ne compte pas : le navigateur appelle avant la connexion.
+    """
+    if not config.ACCESS_PASSWORD:
+        return
+    ip = _client_ip(request)
+    _check_not_blocked(request, ip)
+    given = request.headers.get("X-Access-Token", "")
+    if not _same_secret(given):
+        if given:
+            _record_failure(request, ip, request.url.path)
         raise HTTPException(401, "Mot de passe requis ou incorrect.")
 
 
@@ -158,16 +200,10 @@ async def get_config(request: Request) -> dict:
 
 @public.post("/login")
 async def login(body: LoginIn, request: Request) -> dict:
-    ip = request.client.host if request.client else ""
-    failures: dict[str, list[float]] = request.app.state.login_failures
-    now = time.monotonic()
-    recent = [t for t in failures.get(ip, []) if now - t < LOGIN_WINDOW_SECONDS]
-    failures[ip] = recent
-    if len(recent) >= LOGIN_MAX_FAILURES:
-        raise HTTPException(429, "Trop de tentatives de connexion. Réessayez dans une minute.")
+    ip = _client_ip(request)
+    _check_not_blocked(request, ip)
     if config.ACCESS_PASSWORD and not _same_secret(body.password):
-        recent.append(now)
-        log(logger, "auth.failed", level=logging.WARNING, ip=ip)
+        _record_failure(request, ip, "/api/login")
         raise HTTPException(401, "Mot de passe requis ou incorrect.")
     return {"ok": True}
 

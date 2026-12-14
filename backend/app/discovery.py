@@ -23,6 +23,15 @@ TRUNCATED_NOTE = (
     "Ton appel d'outil a été coupé par la limite de tokens. "
     "Rappelle l'outil avec des formulations plus courtes."
 )
+SILENT_ASK_ERROR = (
+    "Questions non affichées : ton message ne contient aucune phrase pour l'utilisateur, "
+    "seulement la ligne d'avancement. Écris d'abord une phrase courte qui reprend sa dernière "
+    "réponse ou explique la question, termine par la ligne d'avancement, puis rappelle ask_user."
+)
+SILENT_REPLY_NOTE = (
+    "Ton message ne contient aucune phrase pour l'utilisateur, seulement la ligne d'avancement. "
+    "Écris ta réponse : une phrase qui reprend ce qu'il a dit, puis ta question."
+)
 BUILD_NOTE = "Brief validé — construction du dossier lancée. Vous pouvez fermer cette page, elle continue."
 REOPEN_NOTE = "Entretien rouvert. Dites ce qui doit changer."
 
@@ -188,17 +197,25 @@ def _set_level(session: dict, args: dict, emit: Emit) -> tuple[str, bool]:
     return f"Niveau enregistré : {level}.", False
 
 
-def _ask(session: dict, args: dict, emit: Emit) -> tuple[str, bool]:
+def _ask(session: dict, args: dict, emit: Emit, silent: bool = False) -> tuple[str, bool]:
     questions, error = validate_ask(args)
     if error:
         return error, True
+    if silent:
+        log(logger, "discovery.silent_ask", session_id=session["id"])
+        return SILENT_ASK_ERROR, True
     session["pending_ask"] = questions
     emit({"type": "ask", "questions": questions})
     return ASK_NOTE, False
 
 
-def _run_tools(session: dict, tool_uses: list[dict], emit: Emit) -> tuple[list[dict], dict | None]:
-    """Un tool_result par tool_use, dans l'ordre ; renvoie aussi le brief accepté."""
+def _run_tools(
+    session: dict, tool_uses: list[dict], emit: Emit, silent: bool = False
+) -> tuple[list[dict], dict | None]:
+    """Un tool_result par tool_use, dans l'ordre ; renvoie aussi le brief accepté.
+
+    `silent` : le tour n'a encore aucune phrase pour l'utilisateur, `ask_user` est refusé.
+    """
     results, brief = [], None
     for use in tool_uses:
         name, args = use["name"], use["input"]
@@ -206,7 +223,7 @@ def _run_tools(session: dict, tool_uses: list[dict], emit: Emit) -> tuple[list[d
         if name == "set_level":
             content, is_error = _set_level(session, args, emit)
         elif name == ASK_TOOL:
-            content, is_error = _ask(session, args, emit)
+            content, is_error = _ask(session, args, emit, silent)
         elif name == "start_build":
             errors = validate_brief(args)
             if errors:
@@ -271,6 +288,15 @@ def _ends_with_progress(text: str) -> bool:
     return bool(lines) and bool(PROGRESS_LINE.match(lines[-1].strip()))
 
 
+def has_sentence(texts: list[str]) -> bool:
+    """Vrai si un des textes contient autre chose que la ligne d'avancement."""
+    return any(
+        line.strip() and line.strip() != EMPTY_REPLY and not PROGRESS_LINE.match(line.strip())
+        for t in texts
+        for line in t.splitlines()
+    )
+
+
 def ensure_progress_line(
     session: dict, content: list[dict], emit: Emit, previous: list[str] | None = None
 ) -> None:
@@ -299,25 +325,39 @@ def ensure_progress_line(
 
 async def _converse(session: dict, emit: Emit, texts: list[str]) -> None:
     """Boucle d'au plus MAX_MODEL_CALLS appels ; remplit `texts` avec les réponses."""
-    for _ in range(MAX_MODEL_CALLS):
+    for call in range(MAX_MODEL_CALLS):
         if texts:
             emit({"type": "text", "text": "\n\n"})
         content, note = await _call_model(session, emit)
-        ensure_progress_line(session, content, emit, texts)
-        session["messages"].append({"role": "assistant", "content": content})
-        texts += [
+        written = [
             b["text"]
             for b in content
             if b["type"] == "text" and b["text"].strip() and b["text"] != EMPTY_REPLY
         ]
         tool_uses = [b for b in content if b["type"] == "tool_use"]
+        # Garde-fou « tour vide » : jamais un message réduit à la ligne d'avancement
+        # (ou à des questions sans un mot), sauf au dernier appel permis.
+        silent = not has_sentence(texts + written) and call < MAX_MODEL_CALLS - 1
+        asks = any(b["name"] == ASK_TOOL for b in tool_uses)
+        if not (silent and asks):
+            ensure_progress_line(session, content, emit, texts)
+        session["messages"].append({"role": "assistant", "content": content})
+        if not silent:
+            texts += [
+                b["text"]
+                for b in content
+                if b["type"] == "text" and b["text"].strip() and b["text"] != EMPTY_REPLY
+            ]
+        if silent and not tool_uses and not note:
+            log(logger, "discovery.silent_reply", session_id=session["id"])
+            note = SILENT_REPLY_NOTE
         note_blocks = [{"type": "text", "text": note}] if note else []
         if not tool_uses:
             if not note:
                 return
             session["messages"].append({"role": "user", "content": note_blocks})
             continue
-        results, brief = _run_tools(session, tool_uses, emit)
+        results, brief = _run_tools(session, tool_uses, emit, silent and asks)
         session["messages"].append({"role": "user", "content": results + note_blocks})
         storage.save(session)
         if brief:

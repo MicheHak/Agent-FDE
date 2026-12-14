@@ -16,6 +16,8 @@
 
 ### Corrigé
 
+- Entretien : plus de tour vide. Un appel `ask_user` sans aucune phrase pour l'utilisateur (seulement la ligne d'avancement, ou rien) est refusé et renvoyé au modèle, comme un message réduit à la ligne d'avancement ; au dernier appel permis du tour, il est accepté. Prompt de découverte : règle « Jamais de message vide », compteur de thèmes toujours sur 10.
+- Sécurité (M1) : la limite de 5 tentatives par minute et par IP vaut aussi pour l'en-tête `X-Access-Token` des routes privées, qui permettait d'essayer des mots de passe sans limite. Les échecs de connexion et d'en-tête s'additionnent ; un en-tête absent ne compte pas.
 - V16 ne signale plus les outils d'une option `--disallowedTools` placée après `--allowedTools` sur une ligne de commande shell coupée par un antislash : une nouvelle option ferme la liste.
 - Revue adverse : si les corrections qu'elle demande épuisent le budget ou le nombre de tours, le dossier est livré tel quel quand il passe encore le validateur, au lieu de finir en erreur.
 - V21 accepte tout script placé sous `tests/integration/`, comme le demande le prompt de construction.
