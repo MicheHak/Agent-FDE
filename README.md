@@ -66,7 +66,7 @@ Measured cost: about **1M tokens** for a POC build and **3M** for Team or Produc
 
 ## How this was built
 
-This repository is also an experiment in **spec-driven development with autonomous coding agents**. I wrote the specs and built the harness; Claude wrote the code.
+This repository is also an experiment in **spec-driven development with autonomous coding agents**. I wrote the specs and built the harness ([harness-loop](https://github.com/MicheHak/harness-loop)); Claude wrote the code.
 
 ```mermaid
 flowchart LR
@@ -79,7 +79,7 @@ flowchart LR
 
 - **Specs, written by me** in [`specs/`](specs/) (about 2,600 lines): vision, FDE methodology, architecture, API, JSON schemas, agent prompts, threat model, eval protocol, definition of done, and a 14-step implementation plan in which each step lists the files to read, the tests to write and the commands that verify it.
 - **Implementation, by Claude Sonnet**, one task per turn with no memory between turns, following [`AGENTS.md`](AGENTS.md): write the tests first, then the code, run the step's checks, and record decisions and deviations in [`PROGRESS.md`](PROGRESS.md). The agent cannot edit the specs, and an unexplained drop in the test count stops the run.
-- **Verification and review, by the harness.** The harness is a separate bash tool I built (private for now). It re-runs the tests itself instead of trusting the agent. It then sends each committed diff to a separate, read-only Claude Opus reviewer. Fixes the reviewer requests become the next task, with at most 3 rounds. Network egress goes through an allowlist proxy, and paid API usage by evals is capped.
+- **Verification and review, by the harness.** The harness is a separate open-source tool I built, [harness-loop](https://github.com/MicheHak/harness-loop). It re-runs the tests itself instead of trusting the agent. It then sends each committed diff to a separate, read-only Claude Opus reviewer. Fixes the reviewer requests become the next task, with at most 3 rounds. Network egress goes through an allowlist proxy, and paid API usage by evals is capped.
 - **Steering, by evals.** Features F1–F13 (multiple-choice questions, progress estimation, hardening of generated folders, diagram quality, untrusted-content rules, POC proportionality, system-design sections) came from reading eval reports and real builds, then writing a new spec for each.
 
 Numbers for the campaign (2026-12-08 to 2026-12-13): 63 implementer turns, 58 independent reviews, 69% of tasks approved on first review, 17 fix-up commits from review findings. Agent cost: about $20 for implementation and $18 for review.
