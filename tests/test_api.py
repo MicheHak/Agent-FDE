@@ -62,6 +62,48 @@ async def test_login_rate_limit(monkeypatch):
         assert (await client.post("/api/login", json={"password": "secret"})).status_code == 200
 
 
+async def test_token_header_shares_login_rate_limit(monkeypatch):
+    """Menace M1 : l'en-tête X-Access-Token ne permet pas d'essayer sans limite."""
+    monkeypatch.setattr(config, "ACCESS_PASSWORD", "secret")
+    async with api() as client:
+        wrong = {"X-Access-Token": "x"}
+        codes = [(await client.get("/api/sessions", headers=wrong)).status_code for _ in range(6)]
+        assert codes == [401] * 5 + [429]
+        # Le blocage vaut aussi pour la bonne valeur, sur l'en-tête comme sur /api/login.
+        good = {"X-Access-Token": "secret"}
+        assert (await client.get("/api/sessions", headers=good)).status_code == 429
+        assert (await client.post("/api/login", json={"password": "secret"})).status_code == 429
+        assert (await client.get("/api/health")).status_code == 200  # route publique
+        later = time.monotonic() + 61
+        monkeypatch.setattr(time, "monotonic", lambda: later)
+        assert (await client.get("/api/sessions", headers=good)).status_code == 200
+
+
+async def test_missing_token_and_login_failures_add_up(monkeypatch):
+    monkeypatch.setattr(config, "ACCESS_PASSWORD", "secret")
+    app = create_app()
+    async with api(app) as client:
+        for _ in range(10):  # le navigateur avant connexion : pas de blocage
+            assert (await client.get("/api/sessions")).status_code == 401
+        for _ in range(3):
+            await client.post("/api/login", json={"password": "x"})
+        for _ in range(2):
+            await client.get("/api/sessions", headers={"X-Access-Token": "y"})
+        assert (await client.get("/api/sessions")).status_code == 429
+        assert len(app.state.login_failures["127.0.0.1"]) == 5
+
+
+async def test_failure_memory_forgets_idle_addresses(monkeypatch):
+    monkeypatch.setattr(config, "ACCESS_PASSWORD", "secret")
+    app = create_app()
+    async with api(app) as client:
+        await client.post("/api/login", json={"password": "x"})
+        later = time.monotonic() + 61
+        monkeypatch.setattr(time, "monotonic", lambda: later)
+        assert (await client.post("/api/login", json={"password": "secret"})).status_code == 200
+        assert app.state.login_failures == {}
+
+
 async def test_config_fields_and_demo_mode(monkeypatch):
     async with api() as client:
         assert (await client.get("/api/sessions")).status_code == 200  # sans mot de passe

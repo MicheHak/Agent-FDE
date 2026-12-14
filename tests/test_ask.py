@@ -78,7 +78,8 @@ async def test_invalid_ask_returns_error_result(args):
 async def test_ask_survives_reload_via_api():
     async with api() as client:
         sid = await new_id(client)
-        script(msg(tool("ask_user", {"questions": [{"id": "a", "text": "Prêt ?", "type": "yesno"}]})))
+        ask = {"questions": [{"id": "a", "text": "Prêt ?", "type": "yesno"}]}
+        script(msg(text("Une dernière vérification."), tool("ask_user", ask)))
         response = await send(client, sid)
         assert '"type": "ask"' in response.text or '"type":"ask"' in response.text
         view = (await client.get(f"/api/sessions/{sid}")).json()
@@ -130,3 +131,57 @@ async def test_no_second_progress_line_in_multi_call_turn():
     assert full.count("thèmes couverts") == 1
     streamed = "".join(e["text"] for e in events if e["type"] == "text")
     assert streamed.count("thèmes couverts") == 1
+
+
+# --- Garde-fou « tour vide » : jamais de questions sans une phrase pour l'utilisateur ---
+
+
+async def test_silent_ask_is_refused_then_asked_with_a_sentence():
+    session = storage.new_session()
+    session["level"] = "poc"
+    line = "*Découverte · niveau poc · thèmes couverts 1/10*"
+    silent = msg(text(line), tool("ask_user", {"questions": [SINGLE]}))
+    spoken = msg(text(f"Merci, je note.\n\n{line}"), tool("ask_user", {"questions": [SINGLE]}))
+    client, events = await turn(session, [silent, spoken])
+    assert len(client.calls) == 2
+    refused = session["messages"][2]["content"][0]
+    assert refused["is_error"] is True and refused["content"] == discovery.SILENT_ASK_ERROR
+    assert len([e for e in events if e["type"] == "ask"]) == 1
+    assert session["pending_ask"] == [{**SINGLE, "allow_other": True}]
+    reply = session["chat_log"][-1]["text"]
+    assert reply.startswith("Merci, je note.") and reply.count("thèmes couverts") == 1
+
+
+async def test_ask_without_any_text_is_refused_without_adding_progress_line():
+    session = storage.new_session()
+    silent = msg(tool("ask_user", {"questions": [SINGLE]}))
+    spoken = msg(text("Une précision."), tool("ask_user", {"questions": [SINGLE]}))
+    _, events = await turn(session, [silent, spoken])
+    assert session["messages"][1]["content"][0]["type"] == "tool_use"  # rien d'inséré
+    streamed = "".join(e["text"] for e in events if e["type"] == "text")
+    assert streamed.count("Découverte") == 1
+    assert session["chat_log"][-1]["text"].startswith("Une précision.")
+
+
+async def test_reply_reduced_to_progress_line_is_sent_back():
+    session = storage.new_session()
+    line = "*Découverte · niveau à déterminer*"
+    client, _ = await turn(session, [msg(text(line)), msg(text(f"Compris : deux personnes.\n\n{line}"))])
+    assert len(client.calls) == 2
+    assert session["messages"][2]["content"][0]["text"] == discovery.SILENT_REPLY_NOTE
+    assert session["chat_log"][-1]["text"] == f"Compris : deux personnes.\n\n{line}"
+
+
+async def test_silent_ask_accepted_on_last_allowed_call():
+    session = storage.new_session()
+    silent = msg(tool("ask_user", {"questions": [SINGLE]}))
+    client, events = await turn(session, [silent] * discovery.MAX_MODEL_CALLS)
+    assert len(client.calls) == discovery.MAX_MODEL_CALLS
+    assert len([e for e in events if e["type"] == "ask"]) == 1
+    assert session["pending_ask"] is not None
+
+
+def test_has_sentence():
+    assert not discovery.has_sentence(["*Découverte · niveau poc · thèmes couverts 2/10*", "  "])
+    assert not discovery.has_sentence([discovery.EMPTY_REPLY])
+    assert discovery.has_sentence(["Bien noté.\n\n*Découverte · niveau à déterminer*"])
