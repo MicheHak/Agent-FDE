@@ -16,10 +16,10 @@ Revue de l'étape 13 : une ligne par menace de `specs/08-securite-garde-fous.md`
 | M10 | Mode démo en production | `FDE_FAKE_LLM` ignoré avec un mot de passe ; bandeau en mode démo | `tests/test_api.py::test_config_fields_and_demo_mode`, `frontend/app.js` contient `Mode démonstration : réponses simulées.` |
 | M11 | Conservation illimitée | `RETENTION_DAYS`, purge quotidienne, suppression par projet | `tests/test_storage.py::test_purge_older_than`, `tests/test_api.py::test_lifespan_recovers_purges_and_checks_models`, `tests/test_storage.py::test_delete` |
 
-Côté utilisateur, M11 est décrite dans la section « Données » du [README](../README.md).
+Côté utilisateur, M11 est décrite dans la section « Données » du [README](../README.fr.md).
 
 ## Limites connues
 
-- La limite de débit ne porte que sur `/api/login` (conforme à `specs/04-specs-api.md`) : l'en-tête `X-Access-Token` peut être essayé sans limite sur les autres routes. Choisir un mot de passe long.
+- La limite de débit compte par adresse IP : un attaquant qui dispose de nombreuses adresses peut multiplier les essais. Choisir un mot de passe long.
 - En-têtes et conteneur (UID 1000, lecture seule) : vérifiés sur les fichiers de configuration seulement, pas sur une instance Docker démarrée (voir « Blocages » de `PROGRESS.md`).
 - Avec `DOMAIN=:80`, Caddy sert en HTTP sans chiffrement : réservé aux essais locaux.

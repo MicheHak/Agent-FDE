@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-README = (ROOT / "README.md").read_text(encoding="utf-8")
+README = (ROOT / "README.fr.md").read_text(encoding="utf-8")
 DEPLOY_SPEC = (ROOT / "specs" / "11-deploiement-vps.md").read_text(encoding="utf-8")
 SECTIONS = [
     "Présentation",
