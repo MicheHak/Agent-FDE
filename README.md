@@ -57,7 +57,7 @@ Results so far, failures included:
 | Report | Verdict | Notes |
 |---|---|---|
 | [Interview, 2026-12-08](docs/evals/entretien-2026-12-08.md) | Pass | Judge averages 4.0–5.0 / 5 |
-| [Interview with multiple-choice questions, 2026-12-09](docs/evals/entretien-confirmation-2026-12-09.md) | Fail | UX: turns with choices but no surrounding text. Known issue. |
+| [Interview with multiple-choice questions, 2026-12-09](docs/evals/entretien-confirmation-2026-12-09.md) | Fail | UX: turns with choices but no surrounding text. Fixed in code (PR #6), not yet re-measured. |
 | [Dossier POC and Team, 2026-12-08](docs/evals/dossier-2026-12-08.md) | Fail (token cap) | POC and Team passed their checks; the run hit the cumulative budget |
 | [Dossier Production, 2026-12-08](docs/evals/dossier-production-2026-12-08.md) | Pass | |
 | [Dossier POC, 2026-12-11, system design](docs/evals/dossier-poc-2026-12-11-conception.md) | Pass | After proportionality fixes for the POC tier |

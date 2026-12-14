@@ -4,7 +4,7 @@ Revue de l'étape 13 : une ligne par menace de `specs/08-securite-garde-fous.md`
 
 | # | Menace | Mesure | Preuve |
 |---|---|---|---|
-| M1 | Accès non autorisé | Mot de passe comparé en temps constant, 5 tentatives de connexion par minute et par IP, avertissement au démarrage s'il est vide | `tests/test_api.py::test_auth`, `tests/test_api.py::test_login_rate_limit`, `tests/test_securite.py::test_startup_warns_without_password`, `backend/app/main.py` contient `hmac.compare_digest` |
+| M1 | Accès non autorisé | Mot de passe comparé en temps constant, 5 tentatives par minute et par IP, sur `/api/login` comme sur l'en-tête `X-Access-Token` de toutes les routes privées, avertissement au démarrage s'il est vide | `tests/test_api.py::test_auth`, `tests/test_api.py::test_login_rate_limit`, `tests/test_api.py::test_token_header_shares_login_rate_limit`, `tests/test_securite.py::test_startup_warns_without_password`, `backend/app/main.py` contient `hmac.compare_digest` |
 | M2 | Traversée de chemin | `safe_rel_path` : chemins relatifs, résolus dans `output/` | `tests/test_tools.py::test_safe_rel_path_rejects`, `tests/test_tools.py::test_symlink_outside_output_is_rejected`, `tests/test_api.py::test_bad_input_and_not_found` |
 | M3 | Secrets dans le dossier généré | Règles V5 et V6, écriture de `.env` refusée, aucun secret demandé en entretien | `tests/test_validator.py::test_v5_secret`, `tests/test_validator.py::test_v6_env_file`, `tests/test_tools.py::test_safe_rel_path_rejects`, `backend/app/prompts/discovery-system.md` contient `**Ne demande jamais** de clé API` |
 | M4 | Injection de prompt | Outils limités aux fichiers de `output/`, ni réseau ni shell ; outil inconnu refusé | `tests/test_tools.py::test_unknown_tool`, `tests/test_discovery.py::test_unknown_tool_and_invalid_level` |
@@ -20,6 +20,6 @@ Côté utilisateur, M11 est décrite dans la section « Données » du [README](
 
 ## Limites connues
 
-- La limite de débit ne porte que sur `/api/login` (conforme à `specs/04-specs-api.md`) : l'en-tête `X-Access-Token` peut être essayé sans limite sur les autres routes. Choisir un mot de passe long.
+- La limite de débit compte par adresse IP : un attaquant qui dispose de nombreuses adresses peut multiplier les essais. Choisir un mot de passe long.
 - En-têtes et conteneur (UID 1000, lecture seule) : vérifiés sur les fichiers de configuration seulement, pas sur une instance Docker démarrée (voir « Blocages » de `PROGRESS.md`).
 - Avec `DOMAIN=:80`, Caddy sert en HTTP sans chiffrement : réservé aux essais locaux.

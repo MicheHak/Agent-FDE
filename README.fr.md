@@ -146,9 +146,8 @@ Le coût d'une construction est borné par `MAX_BUILD_TOKENS_TOTAL` et `MAX_BUIL
 - Pas de multi-utilisateur : un mot de passe unique, des projets partagés.
 - Pas d'import de documents : tout passe par la conversation.
 - L'estimation de coût est simplifiée : un seul jeu de tarifs, appliqué à tous les modèles.
-- La limite de 5 tentatives par minute ne porte que sur la connexion, pas sur les autres routes.
 - Non vérifié à ce jour : le déploiement sur un VPS avec un nom de domaine (HTTPS) (voir [PROGRESS.md](PROGRESS.md)).
-- Dernière évaluation d'entretien (questions à choix) en échec sur l'expérience utilisateur : tours sans texte autour des questions à choix, à corriger dans le prompt de découverte.
+- Tours sans texte autour des questions à choix (dernière évaluation d'entretien en échec sur l'expérience) : corrigés par un garde-fou dans le code et une règle du prompt de découverte, pas encore remesurés sur un vrai entretien.
 - Règles V14 à V23 du validateur (V17 mesurée une fois en `poc`), sections de conception du système et estimation de progression : couvertes par les tests, pas encore mesurées sur une construction réelle.
 
 ## Développement
