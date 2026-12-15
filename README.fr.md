@@ -10,6 +10,7 @@ Agent FDE (Forward Deployed Engineer) est une application web auto-hébergée. E
 - Entretien en streaming, récapitulatif validé par vous avant toute construction.
 - Questions à choix pendant l'entretien (boutons, cases, curseur, oui/non, « Autre… ») pour écrire le moins possible.
 - Construction suivie en direct : bandeau de progression (temps écoulé, étape, fichiers écrits, pourcentage estimé selon le niveau), alerte en cas d'inactivité ou de connexion perdue.
+- Atelier latéral : l'arborescence du dossier se remplit pendant la construction, le fichier en cours s'écrit sous vos yeux (Markdown mis en forme, schémas dessinés une fois le fichier fini), et le curseur animé de l'agent suit le texte.
 - Dossier contrôlé par un validateur (règles V1 à V23 : structure, sécurité du compose, permissions de l'agent généré, grammaire des diagrammes, exécution de contenu non fiable, sections de conception du système), modifiable ensuite.
 - FastAPI (un seul worker Uvicorn), front sans étape de build, Docker et Caddy, modèles Anthropic.
 
@@ -18,6 +19,10 @@ Agent FDE (Forward Deployed Engineer) est une application web auto-hébergée. E
 | Accueil | Construction |
 |---|---|
 | ![Accueil](docs/captures/accueil.png) | ![Construction](docs/captures/construction.png) |
+
+| Atelier pendant la construction | Atelier, dossier prêt |
+|---|---|
+| ![Atelier en direct](docs/captures/atelier-direct.png) | ![Atelier, dossier prêt](docs/captures/atelier.png) |
 
 | Dossier prêt | Aperçu d'un fichier |
 |---|---|
@@ -89,7 +94,9 @@ Le coût estimé ne s'affiche que si les quatre tarifs sont renseignés.
 
    ![Questions à choix](docs/captures/questions.png)
 4. Relire le récapitulatif, le corriger si besoin, puis le valider : la construction démarre. Un bandeau sous la conversation montre l'avancement. Le pourcentage est une estimation fondée sur le nombre moyen de fichiers par niveau (POC 25, Équipe 50, Production 70) ; au-delà de 95 %, il affiche « estimation dépassée » jusqu'à la fin. Fermer l'onglet n'interrompt pas la construction.
-5. Consulter les fichiers (aperçu au clic), puis « Télécharger le dossier (.zip) ».
+
+   L'atelier s'ouvre à côté de la conversation dès que l'agent écrit son premier fichier. « Suivi de l'agent » affiche toujours le fichier en cours ; cliquer sur un autre fichier suspend le suivi, « Suivre l'agent » le reprend. Le bouton « Atelier » de l'en-tête, ou « Échap », ouvre et ferme le panneau.
+5. Consulter les fichiers (aperçu au clic, ou « Explorer le dossier » pour les parcourir dans l'atelier), puis « Télécharger le dossier (.zip) ».
 
 Une fois le dossier prêt, un message relance la construction pour une modification ponctuelle. Si le besoin a changé, utiliser « Reprendre l'entretien ». Après une erreur, « Reprendre la construction » repart du dernier état sauvegardé.
 

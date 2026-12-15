@@ -12,6 +12,7 @@ from pathlib import Path
 from app import blueprints
 
 _CHUNK_CHARS = 12
+_TOOL_CHUNK_CHARS = 48
 _BRIEF = Path(__file__).parent / "resources" / "brief-poc.json"
 _tool_ids = itertools.count(1)
 
@@ -54,6 +55,30 @@ def msg(*blocks: FakeBlock, stop_reason: str | None = None) -> FakeMessage:
     return FakeMessage(content=list(blocks), stop_reason=stop_reason)
 
 
+@dataclass
+class FakeEvent:
+    """Événement de flux, aux mêmes champs que ceux du SDK utilisés par `llm.stream_message`."""
+
+    type: str  # "text" | "content_block_start" | "input_json" | "content_block_stop"
+    text: str = ""
+    content_block: FakeBlock | None = None
+    snapshot: dict | None = None
+
+
+def _input_steps(block: FakeBlock) -> list[dict]:
+    """Entrée d'outil telle qu'elle se remplit : chaque champ, puis le contenu morceau par morceau."""
+    steps, partial = [], {}
+    for key, value in block.input.items():
+        if key == "content" and isinstance(value, str) and value:
+            for end in range(_TOOL_CHUNK_CHARS, len(value) + _TOOL_CHUNK_CHARS, _TOOL_CHUNK_CHARS):
+                partial = {**partial, key: value[:end]}
+                steps.append(partial)
+        else:
+            partial = {**partial, key: value}
+            steps.append(partial)
+    return steps
+
+
 class _FakeStream:
     def __init__(self, message: FakeMessage):
         self._message = message
@@ -68,6 +93,25 @@ class _FakeStream:
                 continue
             for start in range(0, len(block.text), _CHUNK_CHARS):
                 yield block.text[start : start + _CHUNK_CHARS]
+
+    async def _pause(self, kind: str) -> None:
+        """Rythme du flux ; aucun délai hors du mode démonstration."""
+
+    def __aiter__(self) -> AsyncIterator[FakeEvent]:
+        return self._events()
+
+    async def _events(self) -> AsyncIterator[FakeEvent]:
+        for block in self._message.content:
+            if block.type == "text":
+                for start in range(0, len(block.text), _CHUNK_CHARS):
+                    await self._pause("text")
+                    yield FakeEvent(type="text", text=block.text[start : start + _CHUNK_CHARS])
+                continue
+            yield FakeEvent(type="content_block_start", content_block=block)
+            for snapshot in _input_steps(block):
+                await self._pause("tool")
+                yield FakeEvent(type="input_json", snapshot=snapshot)
+            yield FakeEvent(type="content_block_stop")
 
     async def get_final_message(self) -> FakeMessage:
         return self._message
@@ -245,6 +289,51 @@ _FIXED = {
 }
 
 
+# Documents de démonstration assez longs pour que l'atelier montre l'écriture en direct.
+# Ni code en ligne ni schéma : les règles du validateur restent satisfaites.
+_DEMO_DOCS = {
+    "docs/00-synthese.md": ("Synthèse", "le dossier en une page", "Synthèse hebdomadaire"),
+    "docs/01-cadrage.md": ("Cadrage", "le besoin et son périmètre", "Veille concurrentielle"),
+    "docs/04-evaluations.md": ("Évaluations", "la façon de mesurer la qualité", "Jeu de cas réels"),
+    "docs/05-garde-fous.md": ("Garde-fous", "ce que l'agent ne fait jamais", "Validation humaine"),
+    "docs/06-observabilite.md": ("Observabilité", "ce qu'on suit en production", "Journal structuré"),
+    "docs/07-deploiement.md": ("Déploiement", "la mise en service pas à pas", "Docker Compose"),
+}
+
+
+def _demo_doc(path: str) -> str:
+    title, purpose, focus = _DEMO_DOCS[path]
+    rows = "".join(
+        f"| {name} | {role} | {owner} |\n"
+        for name, role, owner in (
+            ("Collecte", "lit les pages suivies chaque lundi", "Agent"),
+            ("Analyse", "repère les changements de prix et d'offre", "Agent"),
+            ("Relecture", "valide la synthèse avant envoi", "Responsable marketing"),
+            ("Diffusion", "envoie la synthèse à l'équipe", "Agent, après validation"),
+        )
+    )
+    return (
+        f"# {title}\n\n"
+        f"Ce document décrit {purpose} pour l'agent de veille concurrentielle (niveau POC). "
+        "Il reste court : un premier essai, une personne qui relit, aucune action irréversible.\n\n"
+        f"## {focus}\n\n"
+        "L'agent suit une dizaine de sites concurrents. Chaque semaine, il compare les pages "
+        "avec la version précédente, résume ce qui a changé et propose une synthèse claire. "
+        "Une personne relit la synthèse avant qu'elle parte : rien n'est envoyé sans elle.\n\n"
+        "- **Entrées** : la liste des sites suivis et la synthèse de la semaine passée.\n"
+        "- **Sorties** : une synthèse d'une page, avec les liens vers chaque changement.\n"
+        "- **Hors périmètre** : la collecte de données personnelles et toute publication directe.\n\n"
+        "## Étapes\n\n"
+        "| Étape | Rôle | Responsable |\n|---|---|---|\n"
+        f"{rows}\n"
+        "## Points d'attention\n\n"
+        "1. Un site inaccessible ne bloque pas la synthèse : il est signalé en tête.\n"
+        "2. Un changement douteux est marqué « à vérifier » plutôt qu'affirmé.\n"
+        "3. Les coûts restent bornés : un plafond de tokens par exécution.\n\n"
+        "> Hypothèse à confirmer avec vous : une synthèse par semaine suffit au démarrage.\n"
+    )
+
+
 def _demo_cases(count: int) -> str:
     cases = (
         {"id": f"c{n}", "input": "…", "expected_behavior": "…", "checks": [], "tags": ["demo"]}
@@ -260,6 +349,8 @@ def _demo_content(path: str, minimums: dict[str, int]) -> str:
         return _demo_cases(minimums["min_eval_cases"])
     if path == "evals/redteam.jsonl":
         return _demo_cases(minimums["min_redteam_cases"])
+    if path in _DEMO_DOCS:
+        return _demo_doc(path)
     if path.endswith(".md"):
         return f"# {path}\n\nContenu de démonstration.\n"
     if path.endswith(".py"):
@@ -277,17 +368,16 @@ def demo_dossier_files(level: str) -> dict[str, str]:
 
 _BUILD_DELAY = 0.4
 _CHAT_DELAY = 0.03
+_WRITE_DELAY = 0.025  # par morceau de fichier écrit en démonstration
 _FILES_PER_CALL = 6
 _MODIFICATION = "Demande de modification"
 
 
 class _SlowStream(_FakeStream):
-    """Texte émis au compte-gouttes, pour que le flux soit visible à l'écran."""
+    """Texte et fichiers émis au compte-gouttes, pour que le flux soit visible à l'écran."""
 
-    async def _chunks(self) -> AsyncIterator[str]:
-        async for chunk in super()._chunks():
-            await asyncio.sleep(_CHAT_DELAY)
-            yield chunk
+    async def _pause(self, kind: str) -> None:
+        await asyncio.sleep(_CHAT_DELAY if kind == "text" else _WRITE_DELAY)
 
 
 class _DemoMessages:
@@ -297,7 +387,7 @@ class _DemoMessages:
             yield _FakeStream(msg(tool("report_review", {"findings": []})))
         elif _is_build(kwargs):
             await asyncio.sleep(_BUILD_DELAY)
-            yield _FakeStream(_demo_build(kwargs["messages"]))
+            yield _SlowStream(_demo_build(kwargs["messages"]))
         else:
             yield _SlowStream(_demo_discovery(kwargs["messages"]))
 

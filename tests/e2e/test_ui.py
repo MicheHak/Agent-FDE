@@ -149,6 +149,17 @@ def test_e3_build_starts(page):
     capture(page, "construction")
 
 
+def test_e3b_workshop_streams_the_file_being_written(page):
+    """Atelier (hors specs) : il s'ouvre seul et montre le fichier pendant son écriture."""
+    expect(page.locator("#workshop")).to_have_class(re.compile(r"\bopen\b"), timeout=10_000)
+    expect(page.locator("#ws-doc .ws-caret")).to_be_visible(timeout=10_000)
+    expect(page.locator("#ws-state")).to_have_text("Écriture en cours")
+    expect(page.locator("#ws-tree .ws-file.writing")).to_have_count(1)
+    expect(page.locator("#agent-cursor")).to_be_visible()
+    page.wait_for_timeout(1500)  # quelques lignes de plus, pour la capture
+    capture(page, "atelier-direct")
+
+
 def test_e4_dossier_ready(page):
     expect(page.locator("#chat-inner")).to_contain_text("Dossier prêt.", timeout=30_000)
     expect(page.locator("#btn-download")).to_be_enabled()
@@ -157,6 +168,29 @@ def test_e4_dossier_ready(page):
     expect(page.locator(".msg.assistant pre").last).to_be_in_viewport()
     expect(page.locator("#session-list .dot.done")).to_have_count(1)
     capture(page, "pret")
+
+
+def test_e4b_workshop_shows_the_dossier_being_written(page):
+    """Atelier (hors specs) : ouvert pendant la construction, il garde chaque fichier écrit."""
+    workshop = page.locator("#workshop")
+    expect(workshop).to_have_class(re.compile(r"\bopen\b"))
+    expect(page.locator("#btn-workshop")).to_have_attribute("aria-expanded", "true")
+    expect(page.locator("#ws-sub")).to_contain_text("dossier prêt")
+    expect(page.locator("#ws-tree .ws-file")).to_have_count(page.locator("#file-list button").count())
+    page.locator('#ws-tree .ws-file[data-path="docs/02-process-mapping.md"]').click()
+    expect(page.locator("#ws-path")).to_have_text("docs/02-process-mapping.md")
+    expect(page.locator("#ws-state")).to_have_text("Enregistré")
+    expect(page.locator("#ws-doc .diagram svg").first).to_be_visible(timeout=15_000)
+    expect(page.locator("#ws-doc .ws-caret")).to_have_count(0)
+    capture(page, "atelier")
+    page.keyboard.press("Escape")
+    expect(workshop).not_to_have_class(re.compile(r"\bopen\b"))
+    expect(page.locator("#btn-explore")).to_be_visible()
+    page.click("#btn-explore")
+    expect(workshop).to_have_class(re.compile(r"\bopen\b"))
+    page.click("#ws-close")
+    expect(workshop).not_to_have_class(re.compile(r"\bopen\b"))
+    assert not page.errors
 
 
 def test_e5_mermaid_preview(page):

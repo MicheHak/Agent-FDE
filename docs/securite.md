@@ -20,6 +20,7 @@ Côté utilisateur, M11 est décrite dans la section « Données » du [README](
 
 ## Limites connues
 
+- Atelier : le flux `build/events` transmet le texte des fichiers pendant leur écriture (trames `writing`). Il reste derrière le mot de passe, comme l'aperçu des fichiers ; ce texte n'est ni journalisé ni enregistré ailleurs que dans le dossier.
 - La limite de débit compte par adresse IP : un attaquant qui dispose de nombreuses adresses peut multiplier les essais. Choisir un mot de passe long.
 - En-têtes et conteneur (UID 1000, lecture seule) : vérifiés sur les fichiers de configuration seulement, pas sur une instance Docker démarrée (voir « Blocages » de `PROGRESS.md`).
 - Avec `DOMAIN=:80`, Caddy sert en HTTP sans chiffrement : réservé aux essais locaux.

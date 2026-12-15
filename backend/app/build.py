@@ -1,6 +1,7 @@
 """Phase de construction : tâche de fond, boucle d'outils, compaction de l'historique."""
 
 import asyncio
+import itertools
 import json
 import logging
 import time
@@ -30,6 +31,10 @@ COMPACTED_RESULT = "[compacté] résultat long retiré — relis le fichier si b
 
 # Références fortes aux tâches en cours, par session.
 tasks: dict[str, asyncio.Task] = {}
+# Fichier en cours d'écriture par le modèle, par session (en mémoire seulement, jamais journalisé).
+live: dict[str, dict] = {}
+_live_ids = itertools.count(1)
+MAX_LIVE_CHARS = 4000  # texte envoyé au plus par trame du flux
 _semaphore: tuple[asyncio.AbstractEventLoop, asyncio.Semaphore] | None = None
 
 
@@ -77,8 +82,11 @@ async def _guarded(session_id: str, instruction: str | None) -> None:
         limit = config.MAX_CONCURRENT_BUILDS
         storage.add_event(session, "build", f"En file d'attente (constructions simultanées : {limit})")
         storage.save(session)
-    async with semaphore:
-        await run_build(session_id, instruction)
+    try:
+        async with semaphore:
+            await run_build(session_id, instruction)
+    finally:
+        live.pop(session_id, None)
 
 
 def launch_message(session: dict) -> str:
@@ -210,15 +218,67 @@ def _compact_history(session: dict) -> None:
         log(logger, "build.compacted", session_id=session["id"], before=before, after=after)
 
 
+def _track_writing(session_id: str, step: str, tool: str, partial: dict) -> None:
+    """Suit l'appel `write_file` en cours d'écriture, pour l'atelier du front."""
+    if tool != "write_file":
+        return
+    if step == "start":
+        live[session_id] = {"id": next(_live_ids), "path": None, "text": "", "append": False, "done": False}
+        return
+    entry = live.get(session_id)
+    if entry is None:
+        return
+    if step == "stop":
+        entry["done"] = True
+        return
+    path, content = partial.get("path"), partial.get("content")
+    if isinstance(path, str):
+        entry["path"] = path
+    if isinstance(content, str):
+        entry["text"] = content
+    entry["append"] = partial.get("append") is True
+
+
+def live_frame(session_id: str, sent: dict) -> dict | None:
+    """Trame `writing` : le texte écrit depuis la dernière trame de cette connexion, ou None.
+
+    `sent` est l'état propre à une connexion : une nouvelle connexion repart du début du fichier.
+    """
+    entry = live.get(session_id)
+    if not entry or not entry["path"]:
+        return None
+    if sent.get("id") != entry["id"]:
+        sent.update(id=entry["id"], offset=0, done=False)
+    text, start = entry["text"], sent["offset"]
+    if start > len(text):
+        start = 0  # entrée réécrite : on renvoie tout
+    chunk = text[start : start + MAX_LIVE_CHARS]
+    done = entry["done"] and start + len(chunk) >= len(text)
+    if not chunk and done == sent["done"]:
+        return None
+    sent.update(offset=start + len(chunk), done=done)
+    return {
+        "type": "writing",
+        "id": entry["id"],
+        "path": entry["path"],
+        "start": start,
+        "text": chunk,
+        "append": entry["append"],
+        "done": done,
+    }
+
+
 async def _call_model(session: dict, turn: int) -> Any:
     started = time.monotonic()
     system = prompts.load("build-system") + "\n\n" + blueprints.render(session["level"])
+    sid = session["id"]
     final = await llm.stream_message(
         model=config.MODEL_BUILD,
         max_tokens=config.BUILD_MAX_TOKENS,
         system=llm.system_block(system),
         messages=llm.with_cache(session["build_messages"]),
         tools=prompts.tools("build"),
+        on_tool_input=lambda step, tool, partial: _track_writing(sid, step, tool, partial),
     )
     usage = final.usage
     llm.add_usage(session, usage)

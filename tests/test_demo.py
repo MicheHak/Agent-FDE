@@ -15,6 +15,7 @@ def client(monkeypatch):
     monkeypatch.setattr(config, "ACCESS_PASSWORD", "")
     monkeypatch.setattr(fake_llm, "_BUILD_DELAY", 0)
     monkeypatch.setattr(fake_llm, "_CHAT_DELAY", 0)
+    monkeypatch.setattr(fake_llm, "_WRITE_DELAY", 0)
     with TestClient(create_app()) as test_client:
         yield test_client
 
