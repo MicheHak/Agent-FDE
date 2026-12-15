@@ -11,6 +11,7 @@ const PLACEHOLDERS = {
 };
 const LEVELS = { poc: "POC", equipe: "ÉQUIPE", production: "PRODUCTION" };
 const STEPS = ["Découverte", "Construction", "Dossier prêt"];
+const PHASE_LABELS = { discovery: "Entretien", building: "Construction en cours", done: "Dossier prêt", error: "Erreur" };
 const WHO = { user: "Vous", assistant: "FDE" };
 const POLL_MS = 2500;
 const RENDER_MS = 80;
@@ -108,7 +109,9 @@ function renderSessions() {
     const li = el("li", `session-item${s.id === state.current?.id ? " active" : ""}`);
     const open = el("button", "open");
     open.type = "button";
-    open.append(el("span", `dot ${s.phase}`), el("span", "title", s.title));
+    const meta = el("span", "meta");
+    meta.append(el("span", "title", s.title), el("span", "phase", PHASE_LABELS[s.phase] || ""));
+    open.append(el("span", `dot ${s.phase}`), meta);
     open.addEventListener("click", () => actions.openSession(s.id));
     const remove = el("button", "delete", "×");
     remove.type = "button";
@@ -354,6 +357,7 @@ function renderProgress() {
   $("progress-title").textContent = PROGRESS_TITLES[progress.state] || "";
   $("progress-time").textContent = `Temps écoulé : ${formatDuration(progress.elapsed_seconds + (running ? sinceView : 0))}`;
   $("progress-bar").style.width = `${percent}%`;
+  $("ws-bar").style.width = `${percent}%`;
   $("progress-bar-wrap").title = `Estimation : ${percent} %`;
   const turn = `étape ${progress.turn} / ${progress.max_turns}`;
   const files = `${progress.files_written} fichier(s) écrit(s)${progress.files_expected ? ` sur ~${progress.files_expected} attendus` : ""}`;
@@ -414,6 +418,7 @@ function renderUsage() {
 }
 
 function renderAll() {
+  renderWorkshopChrome();
   renderSessions();
   renderChat();
   renderComposer();
@@ -905,6 +910,7 @@ function stopStream() {
 }
 
 function onProgressFrame(frame) {
+  if (frame.type === "writing") return onWritingFrame(frame);
   if (!state.current || state.current.id !== state.streamId) return;
   const { type, phase, ...progress } = frame;
   state.current = { ...state.current, progress, viewAt: Date.now() };
@@ -981,6 +987,7 @@ function startPolling() {
       renderPanel();
       renderUsage();
       renderProgress();
+      renderWorkshopChrome();
       startPolling();
     } else {
       applyView(view);
@@ -988,6 +995,329 @@ function startPolling() {
     }
   }, POLL_MS);
   state.pollTimer = timer;
+}
+
+
+// --- atelier : la construction en direct (évolution hors specs : trames `writing`) ---
+
+const WS_RENDER_MS = 110;
+const CURSOR_TRAVEL_MS = 560;
+const FRESH_MS = 1800;
+const EXT_BADGES = {
+  md: "MD", py: "PY", yml: "YML", yaml: "YML", json: "JSON", jsonl: "JSONL", toml: "TOML",
+  txt: "TXT", sh: "SH", js: "JS", ts: "TS", html: "HTML", css: "CSS", cfg: "CFG", ini: "INI",
+};
+
+// files : chemin → { text, base, writing, done, savedAt } ; current : fichier en cours d'écriture.
+const ws = {
+  sessionId: null, open: false, closedByUser: false, follow: true,
+  files: new Map(), seen: new Set(), current: null, viewing: null,
+  renderTimer: null, travelUntil: 0, drawn: null,
+};
+
+function wsReset(sessionId) {
+  clearTimeout(ws.renderTimer);
+  Object.assign(ws, {
+    sessionId, closedByUser: false, follow: true, files: new Map(), seen: new Set(),
+    current: null, viewing: null, renderTimer: null, travelUntil: 0, drawn: null,
+  });
+  if (ws.open) wsSetOpen(false);
+  $("ws-doc").replaceChildren();
+  $("ws-path").textContent = "";
+  $("ws-state").hidden = true;
+  $("agent-cursor").hidden = true;
+}
+
+const wsBuilding = () => state.current?.phase === "building";
+
+function badgeFor(path) {
+  const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();
+  if (name === "dockerfile") return "DOCK";
+  if (name.startsWith(".env")) return "ENV";
+  if (name === "makefile") return "MAKE";
+  const ext = name.includes(".") ? name.slice(name.lastIndexOf(".") + 1) : "";
+  return EXT_BADGES[ext] || "TXT";
+}
+
+function wsSetOpen(open, byUser = false) {
+  ws.open = open;
+  if (byUser) ws.closedByUser = !open;
+  const box = $("workshop");
+  box.classList.toggle("open", open);
+  box.setAttribute("aria-hidden", String(!open));
+  box.inert = !open;
+  $("btn-workshop").setAttribute("aria-expanded", String(open));
+  document.body.classList.toggle("ws-open", open);
+  if (open) {
+    if (!ws.viewing) ws.viewing = ws.current?.path || defaultFile();
+    renderTree();
+    renderDoc(true);
+  }
+  renderWorkshopChrome();
+}
+
+function defaultFile() {
+  const paths = (state.current?.files || []).map((f) => f.path);
+  return paths.find((p) => p === "README.md") || paths[0] || null;
+}
+
+// Boutons et titre de l'atelier ; appelé à chaque rendu.
+function renderWorkshopChrome() {
+  const session = state.current;
+  if ((session?.id || null) !== ws.sessionId) wsReset(session?.id || null);
+  const available = !!session && (session.files.length > 0 || session.phase === "building");
+  $("btn-workshop").hidden = !available;
+  $("btn-workshop").classList.toggle("live", wsBuilding());
+  $("btn-explore").hidden = !(session?.phase === "done" && !ws.open);
+  $("btn-progress-workshop").hidden = !(wsBuilding() && !ws.open);
+  $("workshop").classList.toggle("live", wsBuilding());
+  const count = session ? wsPaths().length : 0;
+  $("ws-sub").textContent = wsBuilding()
+    ? `Construction en direct · ${count} fichier${count > 1 ? "s" : ""}`
+    : `${count} fichier${count > 1 ? "s" : ""}${session?.phase === "done" ? " · dossier prêt" : ""}`;
+  $("ws-follow").hidden = !wsBuilding();
+  $("ws-follow").setAttribute("aria-pressed", String(ws.follow));
+  $("ws-follow").textContent = ws.follow ? "Suivi de l'agent" : "Suivre l'agent";
+  if (!wsBuilding() || !ws.follow || !ws.open) $("agent-cursor").hidden = true;
+  if (ws.open) renderTree();
+}
+
+function wsPaths() {
+  const paths = new Set((state.current?.files || []).map((f) => f.path));
+  for (const path of ws.files.keys()) paths.add(path);
+  const dirOf = (path) => path.slice(0, path.lastIndexOf("/") + 1);
+  return [...paths].sort((a, b) => dirOf(a).localeCompare(dirOf(b)) || a.localeCompare(b));
+}
+
+function renderTree() {
+  const sizes = new Map((state.current?.files || []).map((f) => [f.path, f.bytes]));
+  const items = [];
+  let dir = null;
+  const now = Date.now();
+  for (const path of wsPaths()) {
+    const d = path.slice(0, path.lastIndexOf("/") + 1);
+    if (d !== dir) {
+      dir = d;
+      if (d) items.push(el("li", "ws-dir", d));
+    }
+    const file = ws.files.get(path);
+    const writing = !!file?.writing;
+    const fresh = file?.savedAt && now - file.savedAt < FRESH_MS;
+    const button = el("button", "ws-file");
+    button.type = "button";
+    button.dataset.path = path;
+    button.title = path;
+    button.classList.toggle("active", path === ws.viewing);
+    button.classList.toggle("writing", writing);
+    if (fresh && !writing) {
+      // L'élément est recréé à chaque rendu : l'animation reprend là où elle en était.
+      button.classList.add("fresh");
+      button.style.animationDelay = `-${now - file.savedAt}ms`;
+    }
+    if (!ws.seen.has(path)) {
+      button.classList.add("appear");
+      ws.seen.add(path);
+    }
+    const status = writing ? "écriture…" : sizes.has(path) ? formatSize(sizes.get(path)) : "";
+    button.append(
+      el("span", `ws-badge b-${badgeFor(path).toLowerCase()}`, badgeFor(path)),
+      el("span", "ws-name", path.slice(d.length)),
+      el("span", "ws-size", status),
+    );
+    if (path === ws.viewing) button.setAttribute("aria-current", "true");
+    button.addEventListener("click", () => wsShowFile(path, true));
+    const li = el("li");
+    li.append(button);
+    items.push(li);
+  }
+  const focused = document.activeElement?.closest?.("#ws-tree") ? document.activeElement.dataset.path : null;
+  $("ws-tree").replaceChildren(...items);
+  if (focused) $("ws-tree").querySelector(`[data-path="${CSS.escape(focused)}"]`)?.focus();
+  if (!items.length) $("ws-tree").append(el("li", "ws-empty", "Les fichiers apparaîtront ici dès que l'agent les écrira."));
+}
+
+function treeItem(path) {
+  return $("ws-tree").querySelector(`[data-path="${CSS.escape(path)}"]`);
+}
+
+async function wsShowFile(path, byUser = false) {
+  if (byUser && wsBuilding() && path !== ws.current?.path) {
+    ws.follow = false;
+    renderWorkshopChrome();
+  }
+  ws.viewing = path;
+  ws.drawn = null;
+  renderTree();
+  const file = ws.files.get(path);
+  if (!file || (!file.writing && !file.done)) {
+    renderDoc(true, "Chargement…");
+    await guard(async () => {
+      const res = await request(`/api/sessions/${state.current.id}/files?path=${encodeURIComponent(path)}`);
+      const text = await res.text();
+      if (!ws.files.get(path)?.writing) ws.files.set(path, { text, base: "", writing: false, done: true });
+    });
+  }
+  if (ws.viewing === path) renderDoc(true);
+}
+
+function renderDocSoon() {
+  if (ws.renderTimer) return;
+  ws.renderTimer = setTimeout(() => {
+    ws.renderTimer = null;
+    requestAnimationFrame(() => renderDoc(false));
+  }, WS_RENDER_MS);
+}
+
+// Place le curseur clignotant au bout du dernier élément de texte.
+function appendCaret(root) {
+  let node = root;
+  while (node.lastElementChild && !["svg", "TABLE"].includes(node.lastElementChild.tagName)) node = node.lastElementChild;
+  node.append(el("span", "ws-caret"));
+}
+
+function codeView(path, text) {
+  const wrap = el("div", "ws-code");
+  const lines = text.split("\n").length;
+  const gutter = el("div", "ws-gutter");
+  gutter.textContent = Array.from({ length: lines }, (_, i) => i + 1).join("\n");
+  gutter.setAttribute("aria-hidden", "true");
+  const pre = el("pre");
+  pre.append(el("code", "", text));
+  wrap.append(gutter, pre);
+  return wrap;
+}
+
+async function renderDoc(reset, placeholder) {
+  const path = ws.viewing;
+  const doc = $("ws-doc");
+  $("ws-path").textContent = path || "";
+  const file = path ? ws.files.get(path) : null;
+  const chip = $("ws-state");
+  chip.hidden = !file;
+  if (file) {
+    chip.textContent = file.writing ? "Écriture en cours" : "Enregistré";
+    chip.className = `chip ${file.writing ? "chip-live" : "chip-ok"}`;
+  }
+  if (!path || !file) {
+    const empty = el("div", "ws-placeholder");
+    empty.append(
+      el("strong", "", placeholder || (wsBuilding() ? "L'agent prépare le dossier…" : "Choisissez un fichier")),
+      el("span", "", placeholder ? "" : "Chaque fichier s'affiche ici pendant son écriture."),
+    );
+    doc.replaceChildren(empty);
+    moveCursorToCaret();
+    return;
+  }
+  const keep = doc.scrollTop;
+  const text = file.base + file.text;
+  let body;
+  if (path.endsWith(".md")) {
+    body = el("div", "msg ws-md");
+    const inner = el("div", "body");
+    inner.innerHTML = md(text);
+    body.append(inner);
+  } else {
+    body = codeView(path, text);
+  }
+  if (file.writing) appendCaret(path.endsWith(".md") ? body.firstChild : body.querySelector("code"));
+  doc.replaceChildren(body);
+  if (file.writing && ws.follow) doc.scrollTop = doc.scrollHeight;
+  else if (!reset) doc.scrollTop = keep;
+  else doc.scrollTop = 0;
+  // Schémas : dessinés une fois le fichier terminé (le Markdown partiel les casserait).
+  if (!file.writing && path.endsWith(".md") && ws.drawn !== path) {
+    ws.drawn = path;
+    await renderMermaidIn(body.firstChild);
+  }
+  moveCursorToCaret();
+}
+
+function placeCursor(x, y, fast) {
+  const cursor = $("agent-cursor");
+  const host = $("workshop").getBoundingClientRect();
+  cursor.hidden = false;
+  cursor.classList.toggle("fast", fast);
+  cursor.style.transform = `translate(${Math.round(x - host.left)}px, ${Math.round(y - host.top)}px)`;
+}
+
+// Le curseur de l'agent suit le texte qui s'écrit, dans la zone visible du document.
+function moveCursorToCaret() {
+  if (!ws.open || !ws.follow || !wsBuilding() || Date.now() < ws.travelUntil) return;
+  const caret = $("ws-doc").querySelector(".ws-caret");
+  if (!caret) return;
+  const r = caret.getBoundingClientRect();
+  const view = $("ws-doc").getBoundingClientRect();
+  const x = Math.min(Math.max(r.right + 2, view.left + 8), view.right - 60);
+  const y = Math.min(Math.max(r.top + r.height * 0.55, view.top + 8), view.bottom - 30);
+  placeCursor(x, y, true);
+}
+
+// Nouveau fichier : le curseur va le « cliquer » dans l'arborescence, puis l'ouvre.
+function travelToFile(path) {
+  const item = treeItem(path);
+  if (!ws.open || !item) {
+    renderDoc(true);
+    return;
+  }
+  item.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  const r = item.getBoundingClientRect();
+  placeCursor(r.left + Math.min(56, r.width / 3), r.top + r.height * 0.55, false);
+  ws.travelUntil = Date.now() + CURSOR_TRAVEL_MS;
+  setTimeout(() => {
+    if (ws.viewing !== path) return;
+    $("agent-cursor").classList.add("click");
+    setTimeout(() => $("agent-cursor").classList.remove("click"), 260);
+    treeItem(path)?.classList.add("pressed");
+    renderDoc(true);
+    ws.travelUntil = 0;
+    moveCursorToCaret();
+  }, CURSOR_TRAVEL_MS);
+}
+
+async function loadBase(path, file) {
+  // write_file avec append=true : le début du fichier est déjà sur le disque.
+  try {
+    const res = await request(`/api/sessions/${state.current.id}/files?path=${encodeURIComponent(path)}`);
+    file.base = await res.text();
+  } catch {
+    file.base = "";
+  }
+  if (ws.viewing === path) renderDocSoon();
+}
+
+function onWritingFrame(frame) {
+  if (!state.current || state.current.id !== state.streamId) return;
+  let file = ws.files.get(frame.path);
+  const fresh = ws.current?.id !== frame.id;
+  if (fresh) {
+    if (ws.current) {
+      const previous = ws.files.get(ws.current.path);
+      if (previous?.writing) Object.assign(previous, { writing: false, done: true, savedAt: Date.now() });
+    }
+    file = { text: "", base: "", writing: true, done: false, savedAt: 0 };
+    ws.files.set(frame.path, file);
+    ws.current = { id: frame.id, path: frame.path };
+    if (frame.append) loadBase(frame.path, file);
+    if (!ws.open && !ws.closedByUser) wsSetOpen(true);
+    else if (ws.open) renderTree();
+  }
+  if (frame.start === 0) file.text = frame.text;
+  else if (frame.start === file.text.length) file.text += frame.text;
+  if (frame.done) Object.assign(file, { writing: false, done: true, savedAt: Date.now() });
+  if (fresh && ws.follow) {
+    // Le fichier précédent reste affiché, terminé, pendant que le curseur va chercher le suivant.
+    if (ws.open && ws.viewing && ws.viewing !== frame.path) renderDoc(false);
+    ws.viewing = frame.path;
+    ws.drawn = null;
+    renderTree();
+    travelToFile(frame.path);
+    return;
+  }
+  if (frame.done && ws.open) renderTree();
+  if (ws.viewing === frame.path && ws.open) {
+    if (frame.done) renderDoc(false);
+    else renderDocSoon();
+  }
 }
 
 // --- init ---
@@ -1017,6 +1347,29 @@ function bindEvents() {
   setInterval(renderProgress, 1000);
   $("btn-reopen").addEventListener("click", actions.reopen);
   $("btn-download").addEventListener("click", actions.download);
+  const openWorkshop = () => wsSetOpen(true, true);
+  $("btn-explore").addEventListener("click", openWorkshop);
+  $("btn-progress-workshop").addEventListener("click", openWorkshop);
+  $("btn-workshop").addEventListener("click", () => wsSetOpen(!ws.open, true));
+  $("ws-close").addEventListener("click", () => {
+    wsSetOpen(false, true);
+    $("btn-workshop").focus();
+  });
+  $("ws-follow").addEventListener("click", () => {
+    ws.follow = !ws.follow;
+    renderWorkshopChrome();
+    if (ws.follow && ws.current) {
+      ws.viewing = ws.current.path;
+      ws.drawn = null;
+      renderTree();
+      renderDoc(true);
+    }
+  });
+  window.addEventListener("resize", moveCursorToCaret);
+  $("ws-doc").addEventListener("scroll", () => {
+    if (!ws.follow || !wsBuilding()) return;
+    moveCursorToCaret();
+  });
   $("input").addEventListener("input", autoGrow);
   $("input").addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
@@ -1038,7 +1391,13 @@ function bindEvents() {
     }),
   );
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeModals();
+    if (event.key !== "Escape") return;
+    const modal = !$("preview").hidden || !$("confirm").hidden;
+    if (!modal && ws.open) {
+      wsSetOpen(false, true);
+      $("btn-workshop").focus();
+    }
+    closeModals();
   });
   for (const [button, drawer, other] of [["btn-sidebar", "sidebar", "panel"], ["btn-panel", "panel", "sidebar"]]) {
     $(button).addEventListener("click", () => {

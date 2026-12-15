@@ -329,3 +329,16 @@ Total de l'étape 12 avec E12b : 8 397 966. Total des étapes 10 à 12 : 12 123 
 
 **Mesures** : 8 tests ajoutés (5 dans `test_ask.py`, 3 dans `test_api.py`), 392 tests verts hors e2e, ruff propre. Non mesuré sur appel réel : rejouer les évals d'entretien (payant) pour confirmer D9 et la note `experience`.
 
+### 2026-12-15 — atelier : la construction en direct (hors specs gelées)
+
+**Demande** : voir les fichiers du dossier se construire en direct dans un panneau latéral, avec le curseur de l'agent qui se déplace ; finitions de l'interface.
+
+**Modification** :
+- `llm.stream_message` : paramètre `on_tool_input(étape, outil, entrée partielle)` ; le flux du modèle est lu événement par événement (`text`, `content_block_start`, `input_json`, `content_block_stop`) au lieu de `text_stream`. Le faux client émet les mêmes événements.
+- `build.py` : `live[session_id]` garde l'appel `write_file` en cours (chemin, texte, `append`, fin), en mémoire, vidé à la fin de la construction ; `live_frame` découpe le texte nouveau par trames de 4 000 caractères au plus, état propre à chaque connexion (une reconnexion repart du début du fichier).
+- **Écart aux specs** : `GET /api/sessions/{id}/build/events` (évolution 07, sans contenu) émet aussi des trames `writing` (`id`, `path`, `start`, `text`, `append`, `done`), toutes les 0,15 s ; les trames `progress` gardent leur cadence de 2 s. Le texte transmis est celui des fichiers, déjà lisible par `GET /files` ; aucun message de la conversation, rien de journalisé.
+- Front : atelier (`#workshop`) ouvert automatiquement au premier fichier écrit (sauf s'il a été fermé), arborescence animée, document rendu en direct avec un curseur clignotant, schémas dessinés à la fin du fichier, curseur « FDE » animé (va cliquer le nouveau fichier dans l'arborescence, puis suit le texte), « Suivi de l'agent » désactivé dès qu'on ouvre un autre fichier, « Explorer le dossier » une fois prêt, « Échap » pour fermer. Sur grand écran, l'atelier recouvre la conversation seulement : la liste des projets et le panneau restent accessibles. Finitions générales du style (jetons, en-tête, liste des projets avec l'état, avatar du FDE, saisie, cartes, progression).
+- Démo : six documents de démonstration plus longs (sans code en ligne ni schéma : validateur à 0), écriture par morceaux de 48 caractères toutes les 25 ms.
+
+**Mesures** : 6 tests serveur (`tests/test_workshop.py`) et 2 tests navigateur (atelier pendant et après la construction) ajoutés ; `tests/test_demo.py` neutralise le nouveau délai de démonstration comme les autres. Tests unitaires et navigateur verts, ruff propre. Aucun appel API réel.
+

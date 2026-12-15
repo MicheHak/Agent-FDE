@@ -12,9 +12,10 @@
   <div class="banners" id="banners"></div>
   <header class="topbar">
     <button class="btn only-mobile" id="btn-sidebar" aria-label="Projets">☰</button>
-    <div class="brand">FDE <small>Forward Deployed Engineer</small></div>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">F</span>FDE <small>Forward Deployed Engineer</small></div>
     <div class="spacer"></div>
     <div class="usage" id="usage" title="Tokens consommés par ce projet"></div>
+    <button class="btn btn-ghost" id="btn-workshop" aria-label="Atelier" aria-controls="workshop" aria-expanded="false" hidden><span class="live-dot" aria-hidden="true"></span><span class="label">Atelier</span></button>
     <button class="btn only-mobile" id="btn-panel" aria-label="Dossier">▤</button>
   </header>
 
@@ -38,7 +39,10 @@
         <div class="progress-bar" id="progress-bar-wrap"><div id="progress-bar"></div></div>
         <p class="muted" id="progress-detail"></p>
         <div class="alert" id="progress-alert" hidden></div>
-        <button class="btn btn-primary" id="btn-progress-resume" hidden>Reprendre la construction</button>
+        <div class="progress-actions">
+          <button class="btn btn-primary" id="btn-progress-resume" hidden>Reprendre la construction</button>
+          <button class="btn" id="btn-progress-workshop" hidden>Voir l'atelier</button>
+        </div>
       </div>
       <div class="composer">
         <div class="composer-inner">
@@ -65,6 +69,7 @@
         <div class="alert" id="error-alert" hidden></div>
         <button class="btn btn-primary btn-block" id="btn-resume" hidden>Reprendre la construction</button>
         <button class="btn btn-primary btn-block" id="btn-download" hidden>Télécharger le dossier (.zip)</button>
+        <button class="btn btn-block btn-gap" id="btn-explore" hidden>Explorer le dossier</button>
         <button class="btn btn-block" id="btn-reopen" style="margin-top:8px" hidden>Reprendre l'entretien</button>
       </div>
       <div class="card" id="files-card" hidden>
@@ -79,9 +84,36 @@
   </div>
 </div>
 
+<aside class="workshop" id="workshop" aria-label="Atelier de construction" aria-hidden="true" inert>
+  <header class="ws-head">
+    <span class="live-dot" id="ws-live" aria-hidden="true"></span>
+    <div class="ws-title">
+      <strong>Atelier</strong>
+      <span id="ws-sub"></span>
+    </div>
+    <button class="btn btn-ghost" id="ws-follow" aria-pressed="true">Suivre l'agent</button>
+    <button class="btn btn-ghost btn-icon" id="ws-close" aria-label="Fermer l'atelier">×</button>
+    <div class="ws-bar" aria-hidden="true"><div id="ws-bar"></div></div>
+  </header>
+  <div class="ws-body">
+    <nav class="ws-tree" aria-label="Fichiers du dossier"><ul id="ws-tree"></ul></nav>
+    <section class="ws-view" aria-live="off">
+      <div class="ws-view-head">
+        <span class="ws-path" id="ws-path"></span>
+        <span class="chip" id="ws-state" hidden></span>
+      </div>
+      <div class="ws-doc" id="ws-doc"></div>
+    </section>
+  </div>
+  <div class="agent-cursor" id="agent-cursor" aria-hidden="true" hidden>
+    <svg viewBox="0 0 20 22" width="20" height="22"><path d="M2 1.5 L2 18 L6.6 13.8 L9.6 20.5 L12.6 19.2 L9.7 12.6 L16 12.6 Z"/></svg>
+    <span>FDE</span>
+  </div>
+</aside>
+
 <div class="login" id="login" hidden>
   <form class="card login-card" id="login-form">
-    <div class="brand">FDE <small>Forward Deployed Engineer</small></div>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">F</span>FDE <small>Forward Deployed Engineer</small></div>
     <label for="password">Mot de passe</label>
     <input type="password" id="password" autocomplete="current-password" required>
     <p class="login-error" id="login-error" role="alert"></p>

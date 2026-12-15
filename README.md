@@ -4,7 +4,7 @@
 
 > Status: in development. Tested end to end against the real Anthropic API; not yet deployed behind a public domain. The app's UI, prompts and specs are in French. Documentation in French: [README.fr.md](README.fr.md).
 
-![Build in progress](docs/captures/construction.png)
+![Live build: the workshop shows each file as the agent writes it](docs/captures/atelier-direct.png)
 
 ## Why
 
@@ -14,7 +14,7 @@ Agent FDE automates that loop:
 
 1. **Discovery interview.** A streamed conversation (Claude Sonnet) that asks one question at a time, offers multiple-choice answers when they are predictable, challenges oversized requests and picks a project tier: **POC**, **Team** or **Production**.
 2. **Validated brief.** The interview ends with a structured brief (JSON Schema plus business rules) that the user reviews and approves before anything is built.
-3. **Autonomous build.** A tool-using agent (Claude Opus) writes the full project folder: scoping docs, process maps, architecture, guardrails, evals, code, Docker setup. It runs as a background task, with live progress in the UI.
+3. **Autonomous build.** A tool-using agent (Claude Opus) writes the full project folder: scoping docs, process maps, architecture, guardrails, evals, code, Docker setup. It runs as a background task. A side **workshop** shows the build live: the file tree fills up, the current file is written in front of you (Markdown rendered, diagrams drawn when the file is done), and an animated agent cursor follows the text.
 4. **Validator and adversarial review.** Before delivery, the folder must pass a deterministic validator (23 rules: structure, compose hardening, permissions of the generated agent, Mermaid grammar, handling of untrusted content, etc.). For Team and Production tiers, a second model run then reviews it as an attacker and as a user. Blocking findings are sent back to the builder.
 5. **Download** the result as a `.zip`, or ask for changes.
 

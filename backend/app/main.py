@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 
 PING_SECONDS = 15.0
 BUILD_EVENTS_SECONDS = 2.0
+LIVE_SECONDS = 0.15  # cadence des trames `writing` de l'atelier
 PURGE_INTERVAL_SECONDS = 86_400
 MAX_MESSAGE_CHARS = 20_000
 LOGIN_MAX_FAILURES = 5
@@ -331,21 +332,35 @@ async def post_message(session_id: str, body: MessageIn, request: Request) -> Re
     )
 
 
+def _frame(event: dict) -> str:
+    return f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+
+
 async def _progress_sse(session_id: str, interval: float) -> AsyncIterator[str]:
-    """Flux de progression : état public uniquement, jusqu'à la fin de la construction."""
+    """Flux de la construction jusqu'à sa fin.
+
+    Trames `progress` (état public, toutes les `interval` secondes) et `writing` (texte du
+    fichier que le modèle est en train d'écrire, pour l'atelier ; jamais journalisé).
+    """
+    sent: dict = {}
+    tick = min(LIVE_SECONDS, interval)
+    next_progress = 0.0
     while True:
-        session = storage.load(session_id)
-        if session is None:
-            return
-        progress = build.progress_view(session)
-        if progress:
-            event = {"type": "progress", "phase": session["phase"], **progress}
-            yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
-        else:
-            yield ": ping\n\n"
-        if session["phase"] != "building":
-            return
-        await asyncio.sleep(interval)
+        if time.monotonic() >= next_progress:
+            session = storage.load(session_id)
+            if session is None:
+                return
+            progress = build.progress_view(session)
+            if progress:
+                yield _frame({"type": "progress", "phase": session["phase"], **progress})
+            else:
+                yield ": ping\n\n"
+            if session["phase"] != "building":
+                return
+            next_progress = time.monotonic() + interval
+        while frame := build.live_frame(session_id, sent):
+            yield _frame(frame)
+        await asyncio.sleep(tick)
 
 
 @private.get("/sessions/{session_id}/build/events")

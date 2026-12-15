@@ -101,14 +101,34 @@ async def stream_message(
     messages: list[dict],
     tools: list[dict],
     on_text: Callable[[str], None] | None = None,
+    on_tool_input: Callable[[str, str, dict], None] | None = None,
 ) -> Any:
-    """Seule fonction qui appelle le modèle ; renvoie le message final."""
+    """Seule fonction qui appelle le modèle ; renvoie le message final.
+
+    `on_tool_input(étape, outil, entrée partielle)` suit l'écriture des appels d'outils :
+    « start » à l'ouverture du bloc, « delta » à chaque morceau (entrée analysée jusque-là),
+    « stop » à sa fermeture.
+    """
     async with get_client().messages.stream(
         model=model, max_tokens=max_tokens, system=system, messages=messages, tools=tools
     ) as stream:
-        async for chunk in stream.text_stream:
-            if on_text:
-                on_text(chunk)
+        tool_name = None
+        async for event in stream:
+            kind = getattr(event, "type", None)
+            if kind == "text":
+                if on_text:
+                    on_text(event.text)
+            elif on_tool_input is None:
+                continue
+            elif kind == "content_block_start" and event.content_block.type == "tool_use":
+                tool_name = event.content_block.name
+                on_tool_input("start", tool_name, {})
+            elif kind == "input_json" and tool_name:
+                snapshot = event.snapshot
+                on_tool_input("delta", tool_name, snapshot if isinstance(snapshot, dict) else {})
+            elif kind == "content_block_stop" and tool_name:
+                on_tool_input("stop", tool_name, {})
+                tool_name = None
         return await stream.get_final_message()
 
 
