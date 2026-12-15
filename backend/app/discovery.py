@@ -24,10 +24,17 @@ TRUNCATED_NOTE = (
     "Rappelle l'outil avec des formulations plus courtes."
 )
 SILENT_ASK_ERROR = (
-    "Questions non affichées : ton message ne contient aucune phrase pour l'utilisateur, "
-    "seulement la ligne d'avancement. Écris d'abord une phrase courte qui reprend sa dernière "
-    "réponse ou explique la question, termine par la ligne d'avancement, puis rappelle ask_user."
+    "Questions non affichées : ton message ne contient aucune phrase pour l'utilisateur. "
+    "Écris maintenant cette phrase (les outils sont désactivés pour ta prochaine réponse) : "
+    "reprends sa dernière réponse ou explique la question, puis termine par la ligne d'avancement. "
+    "Tu rappelleras ask_user juste après."
 )
+ASK_AGAIN_NOTE = (
+    "Ta phrase est affichée. Rappelle maintenant ask_user avec tes questions, sans la répéter ; "
+    "si ta phrase pose déjà la question, termine sans rien écrire."
+)
+# Après un refus, l'appel suivant se fait sans outils : le modèle doit écrire sa phrase.
+NO_TOOLS = {"type": "none"}
 SILENT_REPLY_NOTE = (
     "Ton message ne contient aucune phrase pour l'utilisateur, seulement la ligne d'avancement. "
     "Écris ta réponse : une phrase qui reprend ce qu'il a dit, puis ta question."
@@ -241,7 +248,9 @@ def _run_tools(
     return results, brief
 
 
-async def _call_model(session: dict, emit: Emit) -> tuple[list[dict], str | None]:
+async def _call_model(
+    session: dict, emit: Emit, tool_choice: dict | None = None
+) -> tuple[list[dict], str | None]:
     """Un appel en flux ; renvoie (blocs à stocker, note de troncature éventuelle)."""
     session["prompt_versions"].setdefault("discovery", prompts.version("discovery-system"))
     started = time.monotonic()
@@ -252,6 +261,7 @@ async def _call_model(session: dict, emit: Emit) -> tuple[list[dict], str | None
         messages=llm.with_cache(session["messages"]),
         tools=prompts.tools("discovery") + prompts.tools("ask"),
         on_text=lambda chunk: emit({"type": "text", "text": chunk}),
+        tool_choice=tool_choice,
     )
     llm.add_usage(session, final.usage)
     log(
@@ -325,10 +335,11 @@ def ensure_progress_line(
 
 async def _converse(session: dict, emit: Emit, texts: list[str]) -> None:
     """Boucle d'au plus MAX_MODEL_CALLS appels ; remplit `texts` avec les réponses."""
+    ask_refused = False  # questions refusées faute de phrase : le prochain appel est sans outils
     for call in range(MAX_MODEL_CALLS):
         if texts:
             emit({"type": "text", "text": "\n\n"})
-        content, note = await _call_model(session, emit)
+        content, note = await _call_model(session, emit, NO_TOOLS if ask_refused else None)
         written = [
             b["text"]
             for b in content
@@ -351,6 +362,9 @@ async def _converse(session: dict, emit: Emit, texts: list[str]) -> None:
         if silent and not tool_uses and not note:
             log(logger, "discovery.silent_reply", session_id=session["id"])
             note = SILENT_REPLY_NOTE
+        if ask_refused and not silent and not tool_uses:
+            ask_refused = False  # la phrase est écrite : les questions peuvent suivre
+            note = note or ASK_AGAIN_NOTE
         note_blocks = [{"type": "text", "text": note}] if note else []
         if not tool_uses:
             if not note:
@@ -358,6 +372,7 @@ async def _converse(session: dict, emit: Emit, texts: list[str]) -> None:
             session["messages"].append({"role": "user", "content": note_blocks})
             continue
         results, brief = _run_tools(session, tool_uses, emit, silent and asks)
+        ask_refused = silent and (asks or ask_refused)
         session["messages"].append({"role": "user", "content": results + note_blocks})
         storage.save(session)
         if brief:

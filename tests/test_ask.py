@@ -69,7 +69,8 @@ async def test_valid_ask_ends_turn_and_is_stored():
 )
 async def test_invalid_ask_returns_error_result(args):
     session = storage.new_session()
-    _, events = await turn(session, [msg(tool("ask_user", args)), msg(text("Reformulons."))])
+    first = msg(text("Une précision."), tool("ask_user", args))
+    _, events = await turn(session, [first, msg(text("Reformulons."))])
     assert not [e for e in events if e["type"] == "ask"]
     result = session["messages"][2]["content"][0]
     assert result["is_error"] is True and session["pending_ask"] is None
@@ -144,12 +145,43 @@ async def test_silent_ask_is_refused_then_asked_with_a_sentence():
     spoken = msg(text(f"Merci, je note.\n\n{line}"), tool("ask_user", {"questions": [SINGLE]}))
     client, events = await turn(session, [silent, spoken])
     assert len(client.calls) == 2
+    assert "tool_choice" not in client.calls[0]
+    assert client.calls[1]["tool_choice"] == {"type": "none"}  # la phrase d'abord, sans outils
     refused = session["messages"][2]["content"][0]
     assert refused["is_error"] is True and refused["content"] == discovery.SILENT_ASK_ERROR
     assert len([e for e in events if e["type"] == "ask"]) == 1
     assert session["pending_ask"] == [{**SINGLE, "allow_other": True}]
     reply = session["chat_log"][-1]["text"]
     assert reply.startswith("Merci, je note.") and reply.count("thèmes couverts") == 1
+
+
+async def test_refused_ask_forces_a_sentence_then_asks_again():
+    """Cas vu en direct : le modèle renvoyait la même question muette jusqu'au dernier appel."""
+    session = storage.new_session()
+    session["level"] = "poc"
+    line = "*Découverte · niveau poc · thèmes couverts 1/10*"
+    silent = msg(tool("ask_user", {"questions": [SINGLE]}))
+    sentence = msg(text(f"Merci, c'est noté. Reste à savoir qui valide.\n\n{line}"))
+    asked = msg(tool("ask_user", {"questions": [SINGLE]}))
+    client, events = await turn(session, [silent, sentence, asked])
+    assert len(client.calls) == 3
+    assert [c.get("tool_choice") for c in client.calls] == [None, {"type": "none"}, None]
+    assert session["messages"][4]["content"] == [{"type": "text", "text": discovery.ASK_AGAIN_NOTE}]
+    assert len([e for e in events if e["type"] == "ask"]) == 1
+    assert session["pending_ask"] == [{**SINGLE, "allow_other": True}]
+    reply = session["chat_log"][-1]["text"]
+    assert reply.startswith("Merci, c'est noté.") and reply.count("thèmes couverts") == 1
+
+
+async def test_forced_sentence_without_follow_up_ask_ends_the_turn_once_asked_again():
+    session = storage.new_session()
+    silent = msg(tool("ask_user", {"questions": [SINGLE]}))
+    sentence = msg(text("Bien reçu. Combien de personnes utiliseront l'outil ?"))
+    plain = msg(text("Je vous écoute."))
+    client, _ = await turn(session, [silent, sentence, plain])
+    assert len(client.calls) == 3  # la note de relance n'est envoyée qu'une fois
+    assert client.calls[2].get("tool_choice") is None
+    assert session["pending_ask"] is None
 
 
 async def test_ask_without_any_text_is_refused_without_adding_progress_line():

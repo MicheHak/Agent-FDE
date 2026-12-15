@@ -1285,8 +1285,22 @@ async function loadBase(path, file) {
   if (ws.viewing === path) renderDocSoon();
 }
 
+// Écriture coupée par la limite de tokens : rien n'a été enregistré, on oublie ce texte.
+// L'arborescence et la lecture retombent sur la version enregistrée, s'il y en a une.
+function onDroppedWrite(frame) {
+  if (ws.current?.id === frame.id) ws.current = null;
+  ws.files.delete(frame.path);
+  if (!ws.open) return;
+  renderTree();
+  if (ws.viewing !== frame.path) return;
+  const saved = (state.current?.files || []).some((f) => f.path === frame.path);
+  if (saved) wsShowFile(frame.path);
+  else renderDoc(true, "Fichier trop long, abandonné : l'agent le réécrit en plusieurs parties.");
+}
+
 function onWritingFrame(frame) {
   if (!state.current || state.current.id !== state.streamId) return;
+  if (frame.dropped) return onDroppedWrite(frame);
   let file = ws.files.get(frame.path);
   const fresh = ws.current?.id !== frame.id;
   if (fresh) {

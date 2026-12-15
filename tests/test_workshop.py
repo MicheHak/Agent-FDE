@@ -157,3 +157,42 @@ async def test_build_events_stream_the_file_being_written():
         rebuilt += frame["text"]
     assert rebuilt == LONG and writing[-1]["done"] is True
     assert frames[0]["type"] == "progress" and frames[-1]["state"] == "ready"
+
+
+def test_write_lost_to_max_tokens_is_dropped_from_the_workshop():
+    sid = "s-drop"
+    session = {"id": sid, "build_messages": [], "events": []}
+    try:
+        _feed(sid, "docs/long.md", "Début du fichier")
+        before = build.live[sid]["id"]
+        sent: dict = {}
+        assert build.live_frame(sid, sent)["text"] == "Début du fichier"
+        cut = tool("write_file", {"path": "docs/long.md", "content": "Début"})
+        tool_uses, note = build._store_reply(session, msg(cut, stop_reason="max_tokens"), before - 1)
+        assert tool_uses == [] and note == build.TRUNCATED_NOTE
+        frame = build.live_frame(sid, sent)
+        assert frame == {"type": "writing", "id": before, "path": "docs/long.md", "dropped": True}
+        assert build.live_frame(sid, sent) is None
+        assert build.live_frame(sid, {}) is None  # une nouvelle connexion ne le voit jamais
+        _feed(sid, "docs/long.md", "# Partie 1", done=False)
+        nxt = build.live_frame(sid, sent)
+        assert nxt["id"] != before and nxt["text"] == "# Partie 1" and "dropped" not in nxt
+    finally:
+        build.live.pop(sid, None)
+        build._dropped.pop(sid, None)
+
+
+def test_write_finished_earlier_in_the_reply_is_kept():
+    sid = "s-keep"
+    session = {"id": sid, "build_messages": [], "events": []}
+    try:
+        _feed(sid, "docs/ok.md", "Complet")
+        before = build.live[sid]["id"] - 1
+        done = tool("write_file", {"path": "docs/ok.md", "content": "Complet"})
+        cut = tool("finalize", {"summary": "x"})
+        tool_uses, note = build._store_reply(session, msg(done, cut, stop_reason="max_tokens"), before)
+        assert [t["name"] for t in tool_uses] == ["write_file"] and note == build.TRUNCATED_NOTE
+        assert "dropped" not in build.live_frame(sid, {})
+    finally:
+        build.live.pop(sid, None)
+        build._dropped.pop(sid, None)

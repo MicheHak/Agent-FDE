@@ -104,6 +104,13 @@ async def test_finalize_too_early():
     assert s["phase"] == "done"
 
 
+async def test_empty_reply_cut_by_max_tokens_says_why():
+    """Cas vu en direct : 16 000 tokens, aucun bloc rendu ; « Continue » ne suffisait pas."""
+    client, s = await run([msg(stop_reason="max_tokens"), msg(*writes(), finalize())])
+    assert client.calls[1]["messages"][-1]["content"][0]["text"] == build.TRUNCATED_NOTE
+    assert s["phase"] == "done"
+
+
 async def test_message_without_tool():
     client, s = await run([msg(text("Je\nréfléchis")), msg(*writes(), finalize())])
     assert client.calls[1]["messages"][-1]["content"][0]["text"] == build.CONTINUE_NOTE
