@@ -19,6 +19,9 @@
 
 ### Corrigé
 
+- Entretien : après une question refusée faute de phrase, l'appel suivant se fait sans outils (`tool_choice: none`) : le modèle écrit sa phrase, puis repose sa question. Avant, il renvoyait souvent la même question muette jusqu'au dernier appel permis (jusqu'à 5 appels perdus par question). La description de `ask_user` demande la phrase dans le même message.
+- Construction : une réponse coupée par la limite de tokens sans aucun appel d'outil rendu reçoit la note de troncature (« rien n'a été écrit, découpe le fichier ») au lieu de « Continue », qui laissait le modèle recommencer le même fichier trop long. `write_file` et le prompt de construction fixent la limite à environ 200 lignes par appel.
+- Atelier : un fichier dont l'écriture est perdue (réponse coupée) disparaît de l'arborescence, ou revient à sa version enregistrée, au lieu de rester affiché « Enregistré » avec un texte incomplet. Nouvelle trame `writing` avec `dropped: true`.
 - Entretien : plus de tour vide. Un appel `ask_user` sans aucune phrase pour l'utilisateur (seulement la ligne d'avancement, ou rien) est refusé et renvoyé au modèle, comme un message réduit à la ligne d'avancement ; au dernier appel permis du tour, il est accepté. Prompt de découverte : règle « Jamais de message vide », compteur de thèmes toujours sur 10.
 - Sécurité (M1) : la limite de 5 tentatives par minute et par IP vaut aussi pour l'en-tête `X-Access-Token` des routes privées, qui permettait d'essayer des mots de passe sans limite. Les échecs de connexion et d'en-tête s'additionnent ; un en-tête absent ne compte pas.
 - V16 ne signale plus les outils d'une option `--disallowedTools` placée après `--allowedTools` sur une ligne de commande shell coupée par un antislash : une nouvelle option ferme la liste.

@@ -342,3 +342,16 @@ Total de l'étape 12 avec E12b : 8 397 966. Total des étapes 10 à 12 : 12 123 
 
 **Mesures** : 6 tests serveur (`tests/test_workshop.py`) et 2 tests navigateur (atelier pendant et après la construction) ajoutés ; `tests/test_demo.py` neutralise le nouveau délai de démonstration comme les autres. Tests unitaires et navigateur verts, ruff propre. Aucun appel API réel.
 
+### 2026-12-16 — questions muettes, réponses coupées, atelier (hors specs gelées)
+
+**Constat** (essai réel du 2026-12-15, projet niveau production) : 18 refus « question sans phrase » pendant l'entretien, souvent 5 de suite sur la même question, le modèle renvoyant la même question muette malgré le message d'erreur ; pendant la construction, 6 tours sur 66 coupés à 16 000 tokens, dont 3 au début sans aucun bloc rendu, relancés par « Continue » au lieu de la note de troncature (environ 96 000 tokens de sortie perdus). L'atelier gardait affiché comme enregistré le texte partiel de l'écriture perdue.
+
+**Modification** :
+- `llm.stream_message` : paramètre `tool_choice`, transmis seulement s'il est donné.
+- `discovery.py` : après un refus `SILENT_ASK_ERROR` (texte revu), l'appel suivant se fait avec `tool_choice: {"type": "none"}` ; une fois la phrase écrite, la note `ASK_AGAIN_NOTE` demande de reposer les questions (ou de terminer si la phrase les pose déjà). Le dernier appel permis accepte toujours une question muette.
+- `resources/tools-ask.json` (description de `ask_user`) : la phrase pour l'utilisateur est écrite avant l'appel, dans le même message.
+- `build.py` : `max_tokens` sans aucun appel d'outil rendu → `TRUNCATED_NOTE` (texte revu : l'appel est perdu, morceaux d'environ 200 lignes). L'écriture en direct perdue est signalée à l'atelier par une trame `writing` `{id, path, dropped: true}`, envoyée une fois aux connexions qui l'avaient vue.
+- `prompts/build-system.md` (« Fichiers longs ») et `resources/tools-build.json` (`write_file`) : 200 lignes environ par appel au lieu de 300, et un appel coupé est perdu en entier.
+- Front : `onDroppedWrite` retire le fichier de l'atelier (ou recharge sa version enregistrée).
+
+**Mesures** : 5 tests ajoutés (`test_ask.py` ×2, `test_build.py` ×1, `test_workshop.py` ×2), 2 ajustés (`tool_choice` vérifié ; le test des questions invalides porte une phrase pour tester la validation et non le refus muet). 403 tests unitaires et 31 tests navigateur verts, ruff propre (hors écart de format préexistant de `tests/e2e/test_ui.py`). Aucun appel API réel ; l'effet sur le modèle réel reste à mesurer.

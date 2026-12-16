@@ -102,15 +102,17 @@ async def stream_message(
     tools: list[dict],
     on_text: Callable[[str], None] | None = None,
     on_tool_input: Callable[[str, str, dict], None] | None = None,
+    tool_choice: dict | None = None,
 ) -> Any:
     """Seule fonction qui appelle le modèle ; renvoie le message final.
 
     `on_tool_input(étape, outil, entrée partielle)` suit l'écriture des appels d'outils :
     « start » à l'ouverture du bloc, « delta » à chaque morceau (entrée analysée jusque-là),
-    « stop » à sa fermeture.
+    « stop » à sa fermeture. `tool_choice` n'est transmis que s'il est donné.
     """
+    extra = {"tool_choice": tool_choice} if tool_choice else {}
     async with get_client().messages.stream(
-        model=model, max_tokens=max_tokens, system=system, messages=messages, tools=tools
+        model=model, max_tokens=max_tokens, system=system, messages=messages, tools=tools, **extra
     ) as stream:
         tool_name = None
         async for event in stream:

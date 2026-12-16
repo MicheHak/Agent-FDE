@@ -1,7 +1,7 @@
 [
   {
     "name": "ask_user",
-    "description": "Pose 1 ou 2 questions structurées à l'utilisateur (choix unique, choix multiple, échelle ou oui/non). Ton tour s'arrête après cet appel : attends la réponse. Utilise-le pour les questions fermées ; garde le texte libre pour les questions ouvertes.",
+    "description": "Pose 1 ou 2 questions structurées à l'utilisateur (choix unique, choix multiple, échelle ou oui/non). Avant cet appel, écris toujours dans le même message une phrase pour l'utilisateur, puis la ligne d'avancement : un appel sans phrase est refusé. Ton tour s'arrête après cet appel : attends la réponse. Utilise-le pour les questions fermées ; garde le texte libre pour les questions ouvertes.",
     "input_schema": {
       "type": "object",
       "required": ["questions"],

@@ -18,8 +18,9 @@ MAX_KEPT_RESULT_CHARS = 2000
 MAX_NOTE_CHARS = 200
 EMPTY_REPLY = "(réponse vide)"
 TRUNCATED_NOTE = (
-    "Ta dernière écriture a été coupée par la limite de tokens. "
-    "Réécris ce fichier en plusieurs parties : write_file, puis write_file avec append=true."
+    "Ta dernière réponse a atteint la limite de tokens : l'appel d'outil en cours est perdu, "
+    "rien n'a été écrit pour lui. Réécris ce fichier en morceaux d'environ 200 lignes au plus : "
+    "write_file, puis write_file avec append=true."
 )
 CONTINUE_NOTE = "Continue : utilise les outils pour écrire les fichiers restants, puis appelle finalize."
 BUDGET_ERROR = (
@@ -33,6 +34,7 @@ COMPACTED_RESULT = "[compacté] résultat long retiré — relis le fichier si b
 tasks: dict[str, asyncio.Task] = {}
 # Fichier en cours d'écriture par le modèle, par session (en mémoire seulement, jamais journalisé).
 live: dict[str, dict] = {}
+_dropped: dict[str, dict[int, str]] = {}  # écritures en direct abandonnées : id -> chemin
 _live_ids = itertools.count(1)
 MAX_LIVE_CHARS = 4000  # texte envoyé au plus par trame du flux
 _semaphore: tuple[asyncio.AbstractEventLoop, asyncio.Semaphore] | None = None
@@ -87,6 +89,7 @@ async def _guarded(session_id: str, instruction: str | None) -> None:
             await run_build(session_id, instruction)
     finally:
         live.pop(session_id, None)
+        _dropped.pop(session_id, None)
 
 
 def launch_message(session: dict) -> str:
@@ -244,11 +247,15 @@ def live_frame(session_id: str, sent: dict) -> dict | None:
 
     `sent` est l'état propre à une connexion : une nouvelle connexion repart du début du fichier.
     """
+    dropped = _dropped.get(session_id, {})
+    if sent.get("id") in dropped and not sent.get("dropped"):
+        sent["dropped"] = True  # l'atelier doit oublier ce texte : le fichier n'a pas été écrit
+        return {"type": "writing", "id": sent["id"], "path": dropped[sent["id"]], "dropped": True}
     entry = live.get(session_id)
-    if not entry or not entry["path"]:
+    if not entry or not entry["path"] or entry["id"] in dropped:
         return None
     if sent.get("id") != entry["id"]:
-        sent.update(id=entry["id"], offset=0, done=False)
+        sent.update(id=entry["id"], offset=0, done=False, dropped=False)
     text, start = entry["text"], sent["offset"]
     if start > len(text):
         start = 0  # entrée réécrite : on renvoie tout
@@ -300,12 +307,30 @@ async def _call_model(session: dict, turn: int) -> Any:
     return final
 
 
-def _store_reply(session: dict, final: Any) -> tuple[list[dict], str | None]:
-    """Ajoute la réponse à l'historique ; renvoie (appels d'outils, note de troncature)."""
+def _drop_live_write(session_id: str, live_before: int | None) -> None:
+    """L'écriture en direct de cette réponse a été perdue : l'atelier doit l'oublier."""
+    entry = live.get(session_id)
+    if entry and entry["path"] and entry["id"] != live_before:
+        _dropped.setdefault(session_id, {})[entry["id"]] = entry["path"]
+
+
+def _store_reply(session: dict, final: Any, live_before: int | None = None) -> tuple[list[dict], str | None]:
+    """Ajoute la réponse à l'historique ; renvoie (appels d'outils, note de troncature).
+
+    Coupée par la limite de tokens, une réponse perd son dernier appel d'outil, ou tous ses
+    appels quand le SDK n'en rend aucun : le modèle est prévenu, pas seulement relancé.
+    """
     content, note = llm.to_dicts(final.content), None
-    if final.stop_reason == "max_tokens" and content and content[-1]["type"] == "tool_use":
-        content.pop()
-        note = TRUNCATED_NOTE
+    if final.stop_reason == "max_tokens":
+        lost = None
+        if content and content[-1]["type"] == "tool_use":
+            lost = content.pop()["name"]
+        elif not any(b["type"] == "tool_use" for b in content):
+            lost = "write_file"  # appel perdu en entier : le seul qui ait pu écrire en direct
+        if lost:
+            note = TRUNCATED_NOTE
+        if lost == "write_file":
+            _drop_live_write(session["id"], live_before)
     content = content or [{"type": "text", "text": EMPTY_REPLY}]
     session["build_messages"].append({"role": "assistant", "content": content})
     for block in content:
@@ -345,7 +370,8 @@ async def _turn(session: dict, turn: int) -> dict | None:
     """Un tour de modèle ; renvoie le résumé quand le dossier est validé."""
     _compact_history(session)
     _touch(session, turn=turn)
-    tool_uses, note = _store_reply(session, await _call_model(session, turn))
+    live_before = live.get(session["id"], {}).get("id")
+    tool_uses, note = _store_reply(session, await _call_model(session, turn), live_before)
     results, summary = _run_tools(session, tool_uses)
     if not tool_uses:
         results = [{"type": "text", "text": note or CONTINUE_NOTE}]

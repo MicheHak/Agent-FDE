@@ -1,7 +1,7 @@
 [
   {
     "name": "write_file",
-    "description": "Écrit un fichier du dossier (chemin relatif à la racine du projet). Contenu complet. Pour un fichier long, écris-le en plusieurs appels avec append=true.",
+    "description": "Écrit un fichier du dossier (chemin relatif à la racine du projet). Contenu complet. Au plus 200 lignes environ par appel : un fichier plus long s'écrit en plusieurs appels, le premier sans append, les suivants avec append=true. Un appel coupé par la limite de tokens est perdu en entier.",
     "input_schema": {
       "type": "object",
       "properties": {
