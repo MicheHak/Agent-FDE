@@ -103,7 +103,7 @@ async def test_build_tracks_the_file_being_written():
     session = storage.new_session()
     session.update(brief=BRIEF, level="poc")
     storage.save(session)
-    writes, finalize = build_script()
+    writes, finalize, review = build_script()
     writes.content.insert(0, tool("write_file", {"path": "docs/long.md", "content": LONG}))
     seen = []
 
@@ -112,7 +112,7 @@ async def test_build_tracks_the_file_being_written():
         original(session["id"], step, name, partial)
 
     original = build._track_writing
-    script(writes, finalize)
+    script(writes, finalize, review)
     try:
         build._track_writing = lambda sid, step, name, partial: spy(step, name, partial)
         await build.run_build(session["id"])

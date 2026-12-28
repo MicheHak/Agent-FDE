@@ -21,10 +21,8 @@ SUMMARY = {"resume": "ok", "a_completer_par_le_client": [], "commandes_deploieme
 def _build_script(level: str) -> list:
     """Un finalize prématuré (rejeté), puis tous les fichiers et un finalize accepté."""
     writes = [tool("write_file", {"path": p, "content": c}) for p, c in demo_dossier_files(level).items()]
-    script = [msg(tool("finalize", SUMMARY)), msg(*writes, tool("finalize", SUMMARY))]
-    if level != "poc":  # revue adverse avant livraison (equipe, production)
-        script.append(msg(tool("report_review", {"findings": []})))
-    return script
+    review = msg(tool("report_review", {"findings": []}))  # revue adverse avant livraison
+    return [msg(tool("finalize", SUMMARY)), msg(*writes, tool("finalize", SUMMARY)), review]
 
 
 def _judge(note: int = 4):
@@ -72,7 +70,7 @@ async def test_run_counts_rejections_and_keeps_zip_and_report(tmp_path, docker):
 
     [result] = report["levels"]
     assert result["checks"] == {"X1": True, "X2": 1, "X3": None, "X4": None, "X5": None}
-    assert result["tokens"] == report["tokens"] == 3 * 150
+    assert result["tokens"] == report["tokens"] == 4 * 150
     assert report["summary"]["notes"]["securite"] == 4
     assert report["summary"]["verdict"] == "ÉCHEC"  # X3 et X5 non vérifiés
     assert docker.commands == []
@@ -242,7 +240,7 @@ def test_main_writes_the_tokens_file_as_it_consumes(tmp_path, docker, monkeypatc
     evals.main(["--levels", "poc", "--skip-docker"])
 
     [tokens] = tmp_path.glob("dossier-*.tokens")
-    assert tokens.read_text(encoding="utf-8") == "450\n"
+    assert tokens.read_text(encoding="utf-8") == "600\n"
 
 
 @pytest.mark.e2e

@@ -33,7 +33,7 @@ def build_script() -> list:
         if path != "docs/brief-valide.json"
     ]
     summary = {"resume": "Prêt.", "a_completer_par_le_client": [], "commandes_deploiement": []}
-    return [msg(*writes), msg(tool("finalize", summary))]
+    return [msg(*writes), msg(tool("finalize", summary)), msg(tool("report_review", {"findings": []}))]
 
 
 def interview_script() -> list:
