@@ -384,4 +384,10 @@ Total de l'étape 12 avec E12b : 8 397 966. Total des étapes 10 à 12 : 12 123 
 
 **Essai réel** : un seul appel du relecteur sur le dossier POC du 2026-12-27, 103 s, environ 70 000 tokens. 8 constats : 1 bloquant (point 12, l'oubli de nouveautés déjà reproduit dans Docker) et 7 avertissements (sujet « rien de nouveau » quand tous les sites sont bloqués, semaine ratée sans signal, envoi en double possible, nouveautés tronquées en silence, tests manquants).
 
-**Limites** : la boucle complète (constat, correction, relecture) n'a pas été essayée avec le vrai modèle sur la nouvelle grille. Les avertissements vont dans `docs/revue-adverse.md` et ne sont pas renvoyés à l'agent de construction. Le relecteur lit le dossier, il ne l'exécute pas.
+**Construction réelle** (2026-12-28, brief POC de référence, relecteur élargi) : arrêtée par le plafond du script d'évaluation (2 500 000 tokens, cache compris ; 2 594 669 consommés) pendant les corrections du 2e tour. Ce plafond n'est pas celui du produit (`MAX_BUILD_TOKENS_TOTAL` ne compte pas les lectures de cache). Pas de note du juge.
+- Tour 1 : 1 bloquant (relevé pris comme référence même quand l'exécution échoue, donc nouveautés perdues). Corrigé dans le code avec un test ; il ne revient pas au tour 2.
+- Tour 2 : 2 bloquants nouveaux (lien externe glissé dans une raison d'exclusion ; aucun e-mail quand le résumé est refusé). Le premier est corrigé dans le code ; la correction du second était en cours.
+- Dossier dans l'état de l'arrêt : 0 erreur du validateur, diagrammes rendus, conteneur sain, 18 tests sur 18.
+- Consigne sur les oublis : respectée dès l'écriture. Rejoué dans le conteneur : « rien de nouveau » est refusé deux fois, aucun e-mail ne part, la nouveauté ressort à l'exécution suivante.
+
+**Limites** : la fin de la boucle (dernier tour, livraison) n'a pas été vue avec le vrai modèle sur la nouvelle grille. Chaque tour peut trouver de nouveaux bloquants : un dossier peut être livré avec des points ouverts après `REVIEW_MAX_ROUNDS`. Coût : 1,55 M de tokens pour la construction du 2026-12-27 sans revue (juge compris), plus de 2,59 M ici sans être terminée. Les avertissements vont dans `docs/revue-adverse.md` et ne sont pas renvoyés à l'agent de construction. Le relecteur lit le dossier, il ne l'exécute pas.
