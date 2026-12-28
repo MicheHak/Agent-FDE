@@ -34,6 +34,11 @@ def enabled() -> bool:
     return config.ADVERSARIAL_REVIEW.strip().lower() not in _OFF
 
 
+def max_corrections(level: str) -> int:
+    """Corrections demandées au plus : une seule en poc, pour en contenir le coût."""
+    return min(config.REVIEW_MAX_ROUNDS, 1) if level == "poc" else config.REVIEW_MAX_ROUNDS
+
+
 def render_dossier(session: dict) -> str:
     """Contenu des fichiers du dossier, borné."""
     out_dir, parts, total = storage.out_dir(session["id"]), [], 0

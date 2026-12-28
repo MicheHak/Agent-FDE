@@ -428,7 +428,7 @@ async def _review_round(session: dict, rounds: list[list[dict] | None]) -> bool:
     blockers = review.blocking(findings or [])
     # La revue elle-même a pu épuiser le budget : plus de correction possible, on livre en le disant.
     broke = bool(blockers) and session["build_tokens"] > config.MAX_BUILD_TOKENS_TOTAL
-    todo = bool(blockers) and not broke and len(rounds) <= config.REVIEW_MAX_ROUNDS
+    todo = bool(blockers) and not broke and len(rounds) <= review.max_corrections(session["level"])
     note = review.NOT_FIXED if broke else ""
     review.write_report(session, rounds, remaining=bool(blockers) and not todo, note=note)
     if findings is None:
@@ -439,6 +439,9 @@ async def _review_round(session: dict, rounds: list[list[dict] | None]) -> bool:
         # Le dernier message est le `user` des tool_result : le texte vient après, sans 2e message user.
         session["build_messages"][-1]["content"].append({"type": "text", "text": review.feedback(findings)})
         storage.add_event(session, "note", f"Relecture critique : {len(blockers)} point(s) bloquant(s)")
+    elif blockers and not broke:
+        text = f"Livré avec {len(blockers)} point(s) bloquant(s) à traiter : voir {review.REPORT_PATH}"
+        storage.add_event(session, "note", text)
     storage.save(session)
     return todo
 

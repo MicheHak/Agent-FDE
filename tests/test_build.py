@@ -430,6 +430,27 @@ async def test_review_rounds_are_capped(monkeypatch):
     assert "bloquants subsistent" in report
 
 
+@pytest.mark.parametrize(("level", "corrections"), [("poc", 1), ("equipe", 2), ("production", 2)])
+async def test_review_corrections_by_level(level, corrections):
+    session = new_building_session()
+    session["level"] = level
+    storage.save(session)
+    files = {p: c for p, c in demo_dossier_files(level).items() if p != tools.SERVER_MANAGED}
+    writes_ = [tool("write_file", {"path": p, "content": c}) for p, c in files.items()]
+    blocked = msg(tool("report_review", {"findings": [BLOCKER]}))
+    script = [msg(*writes_, finalize()), blocked, *[msg(finalize()), blocked] * corrections]
+    client, s = await run(script, session)
+    assert s["phase"] == "done" and len(client.calls) == 2 + 2 * corrections
+    assert "bloquants subsistent" in review_report(s)
+    left = "Livré avec 1 point(s) bloquant(s) à traiter : voir docs/revue-adverse.md"
+    assert event_texts(s, "note").count(left) == 1
+
+
+def test_review_zero_corrections_applies_to_poc(monkeypatch):
+    monkeypatch.setattr(config, "REVIEW_MAX_ROUNDS", 0)
+    assert review.max_corrections("poc") == 0
+
+
 async def test_review_warning_only_does_not_block():
     session, writes_ = await equipe_session()
     warn = dict(BLOCKER, severity="warning")
