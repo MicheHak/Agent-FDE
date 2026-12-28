@@ -355,3 +355,20 @@ Total de l'étape 12 avec E12b : 8 397 966. Total des étapes 10 à 12 : 12 123 
 - Front : `onDroppedWrite` retire le fichier de l'atelier (ou recharge sa version enregistrée).
 
 **Mesures** : 5 tests ajoutés (`test_ask.py` ×2, `test_build.py` ×1, `test_workshop.py` ×2), 2 ajustés (`tool_choice` vérifié ; le test des questions invalides porte une phrase pour tester la validation et non le refus muet). 403 tests unitaires et 31 tests navigateur verts, ruff propre (hors écart de format préexistant de `tests/e2e/test_ui.py`). Aucun appel API réel ; l'effet sur le modèle réel reste à mesurer.
+
+### 2026-12-27 — contrôle de sortie et contrôles visibles dans le schéma (hors specs gelées)
+
+**Constat** (relecture des prompts, sans dossier réel) : le prompt de construction exigeait de contrôler ce qui entre dans l'agent, pas la réponse avant qu'elle parte ; le schéma d'architecture n'avait aucune forme pour les garde-fous.
+
+**Modification** :
+- `prompts/build-system.md` : « Contrôle de sortie » dans le socle (`validate_output`, sans appel au modèle, sur la réponse finale et sur les paramètres des outils qui agissent à l'extérieur ; une nouvelle tentative puis `output_rejected`) ; styles `guard` (entonnoir) et `check` (trapèze) dans la grammaire ; place des deux contrôles dans le schéma d'architecture. `resources/blueprints.json` et `prompts/judge-dossier.md` alignés (le contrôle de sortie fait partie du socle, il ne compte pas comme une surcharge).
+- **Écart aux specs** : règles **V24** (`validate_output` définie dans `app/guardrails.py` et utilisée par un autre fichier de `app/`, à tous les niveaux) et **V25** (styles `guard` et `check` présents dans un flowchart de `docs/03-architecture.md`, hors zooms). `specs/` n'est pas modifié.
+- Front : les deux styles dans `DIAGRAM_KINDS` et la légende dessinée. Faux client : dossier de démonstration conforme.
+
+**Limites** : V24 prouve que la fonction existe et qu'elle est utilisée, pas que ses contrôles sont pertinents ni que son résultat est respecté ; V25 prouve la présence des formes, pas leur position. Un dossier livré avant cette version devra ajouter les deux éléments à sa prochaine modification.
+
+**Mesures** : tests ajoutés dans `tests/test_validator.py` (V24, V25, palettes identiques entre prompt, front, validateur et démonstration), test navigateur de la légende étendu. Aucun appel API réel dans les tests.
+
+**Essai réel** (2026-12-27, brief POC de référence, `--skip-docker`) : dossier livré en 1 172 s, 1 552 806 tokens (juge compris), un seul `finalize` refusé (regex à retour arrière, sans lien avec V24 et V25). Juge : 5 en fidélité au brief, 4 sur les cinq autres critères. `validate_output` bloque les liens et montants absents des pages collectées, les données personnelles et les secrets, avant l'e-mail ; `guard` et `check` sont bien placés ; tous les diagrammes se rendent. Le verdict du rapport est « ÉCHEC » parce que X3 et X5 n'ont pas été exécutés par le script ; vérifiés à part le 2026-12-28 : image construite, conteneur sain, 10 tests du dossier sur 10, diagrammes rendus.
+
+**Défaut trouvé dans ce dossier** : le contrôle bloque ce que le modèle invente, pas ce qu'il oublie. Rejoué dans le conteneur avec un faux client : le code détecte une nouveauté, le modèle répond « rien de nouveau », l'e-mail part. Une phrase ajoutée au « Contrôle de sortie » du prompt de construction demande de refuser ces oublis. **Non mesuré** : aucune construction réelle depuis cet ajout ; les niveaux `equipe` et `production` n'ont pas été essayés.

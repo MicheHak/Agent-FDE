@@ -1,9 +1,11 @@
 import json
+import re
+from pathlib import Path
 
 import pytest
 import yaml
 
-from app import blueprints, storage, tools
+from app import blueprints, fake_llm, storage, tools
 from app.fake_llm import demo_dossier_files
 
 PROCESS = "docs/02-process-mapping.md"
@@ -44,12 +46,19 @@ def mermaid(*lines):
 
 AGENT_DEF = "  classDef agent fill:#f1ebfe,stroke:#7c3aed"
 LEGEND = "\n**Légende** : hexagone = action de l'agent.\n"
-DESIGN = "\n## Modèle de données\n\n## Interfaces\n\n## Décisions\n"
+SECTIONS = "\n## Modèle de données\n\n## Interfaces\n\n## Décisions\n"
+GUARD = '  G@{ shape: trap-t, label: "Filtrer" }\n  G:::guard --> A'
+CHECK = '  C@{ shape: trap-b, label: "Contrôler" }\n  A --> C:::check'
+CONTROL_DEFS = ("  classDef guard fill:#ffe4e6", "  classDef check fill:#eef7d2")
 
 
 def styled(kind="flowchart LR", *lines):
     """Flowchart conforme à la grammaire (V17), suivi de sa légende."""
     return mermaid(kind, '  A{{"Agir"}}:::agent --> B', *lines, AGENT_DEF) + LEGEND
+
+
+# Fin d'un docs/03 conforme : schéma avec les deux contrôles (V25), puis sections de conception (V23).
+DESIGN = styled("flowchart TD", GUARD, CHECK, *CONTROL_DEFS) + SECTIONS
 
 
 def cases(*ids):
@@ -329,14 +338,14 @@ def test_v14_not_required_for_poc(dossier):
 
 
 def test_v15_runbook_events(equipe):
-    put(equipe, "app/agent.py", 'log.info("run_started")\n')
+    append(equipe, "app/agent.py", 'log.info("run_started")\n')
     runbook = "# Runbook\n\nCherche `run_started`, `run_failed`, `app.log`, `MY_VAR`.\n"
     put(equipe, "docs/08-runbook.md", runbook)
     assert errors(equipe, "equipe") == [
         "docs/08-runbook.md cite l'événement `run_failed` qui n'existe dans aucun fichier de app/ : "
         "aligne le runbook sur le code (ou ajoute l'événement au code)"
     ]
-    put(equipe, "app/agent.py", 'log.info("run_started")\nlog.error("run_failed")\n')
+    append(equipe, "app/agent.py", 'log.error("run_failed")\n')
     assert errors(equipe, "equipe") == []
 
 
@@ -439,6 +448,99 @@ def test_v23_system_design_by_level(dossier):
     assert blueprints._v23_system_design({ARCHI: "# Architecture\n"}, "poc") == [
         message.format("« Modèle de données », « Interfaces », « Décisions »")
     ]
+
+
+OUTPUT_UNDEFINED = (
+    "app/guardrails.py doit définir la fonction `validate_output` (def) : "
+    "contrôle de la réponse de l'agent avant qu'elle parte"
+)
+OUTPUT_UNCALLED = (
+    "`validate_output` (app/guardrails.py) n'est utilisée par aucun autre fichier de app/ : appelle-la "
+    "directement dans le fichier qui reçoit la réponse du modèle (par ex. app/agent.py), avant qu'elle parte"
+)
+DEFINED = "def validate_output(text):\n    return []\n"
+
+
+@pytest.mark.parametrize(
+    ("guardrails", "agent", "expected"),
+    [
+        (DEFINED, "from app.guardrails import validate_output\nvalidate_output('x')\n", []),
+        (DEFINED, "from app import guardrails\nguardrails.validate_output('x')\n", []),
+        ("async " + DEFINED, "async def run():\n    await validate_output('x')\n", []),
+        (
+            "class Guard:\n    def validate_output(self, text):\n        return []\n",
+            "g.validate_output(1)\n",
+            [],
+        ),
+        (DEFINED, "from app.guardrails import validate_output as check\ncheck('x')\n", []),
+        (DEFINED, "import asyncio\nasyncio.to_thread(validate_output, 'x')\n", []),
+        (DEFINED, "run(output_check=validate_output)\n", []),
+        (DEFINED, "from app.guardrails import validate_output as check\n", [OUTPUT_UNCALLED]),
+        ("# def validate_output(text):\n", "validate_output('x')\n", [OUTPUT_UNDEFINED]),
+        (DEFINED, "from app.guardrails import validate_output\n", [OUTPUT_UNCALLED]),
+        (DEFINED, "# validate_output('x')\nNOTE = 'validate_output(x)'\n", [OUTPUT_UNCALLED]),
+        # Appelée par les garde-fous eux-mêmes : rien ne prouve que la réponse y passe.
+        (DEFINED + "validate_output('x')\n", "pass\n", [OUTPUT_UNCALLED]),
+    ],
+)
+def test_v24_output_check(dossier, guardrails, agent, expected):
+    put(dossier, "app/guardrails.py", guardrails)
+    put(dossier, "app/agent.py", agent)
+    assert errors(dossier) == expected
+
+
+def test_v24_call_in_tests_does_not_count(dossier):
+    put(dossier, "app/agent.py", "pass\n")
+    put(dossier, "tests/test_guardrails.py", "validate_output('x')\n")
+    assert errors(dossier) == [OUTPUT_UNCALLED]
+
+
+def test_v24_leaves_missing_and_broken_files_to_other_rules(dossier):
+    put(dossier, "app/agent.py", "def (\n")
+    assert [e.split(" ligne ")[0] for e in errors(dossier)] == ["Erreur de syntaxe Python dans app/agent.py"]
+    (dossier / "app/agent.py").write_bytes(b"\xff\xfe")
+    assert errors(dossier) == ["app/agent.py : fichier non lisible en UTF-8"]
+    (dossier / "app/guardrails.py").unlink()
+    assert not any("validate_output" in e for e in errors(dossier))
+
+
+NO_GUARD = f"{ARCHI} : le schéma d'architecture ne montre pas le garde-fou d'entrée (:::guard, hors zooms)"
+NO_CHECK = f"{ARCHI} : le schéma d'architecture ne montre pas le contrôle de sortie (:::check, hors zooms)"
+
+
+@pytest.mark.parametrize(
+    ("diagrams", "expected"),
+    [
+        (styled("flowchart TD", GUARD, CHECK, *CONTROL_DEFS), []),
+        (styled("flowchart TD", GUARD, CONTROL_DEFS[0]), [NO_CHECK]),
+        (styled("flowchart TD", CHECK, CONTROL_DEFS[1]), [NO_GUARD]),
+        # Des couleurs définies sans forme, ou des contrôles cachés dans un zoom, ne montrent rien.
+        (styled("flowchart TD", *CONTROL_DEFS), [NO_GUARD, NO_CHECK]),
+        (
+            styled("flowchart TD") + styled("flowchart TD", "  %% zoom: A", GUARD, CHECK, *CONTROL_DEFS),
+            [NO_GUARD, NO_CHECK],
+        ),
+    ],
+)
+def test_v25_controls_in_architecture_diagram(dossier, diagrams, expected):
+    put(dossier, ARCHI, diagrams + mermaid("sequenceDiagram", "A->>B: x") + SECTIONS)
+    assert errors(dossier) == expected
+
+
+def test_diagram_palettes_are_identical():
+    """Validateur, prompt, front et démonstration partagent les mêmes styles et couleurs."""
+    root = Path(__file__).resolve().parents[1]
+    prompt = (root / "backend/app/prompts/build-system.md").read_text(encoding="utf-8")
+    front = (root / "frontend/app.js").read_text(encoding="utf-8")
+    in_prompt = dict(re.findall(r"^  classDef (\w+) (fill:#\w+,stroke:#\w+)", prompt, re.MULTILINE))
+    in_front = {
+        kind: f"fill:{fill},stroke:{stroke}"
+        for kind, fill, stroke in re.findall(r'^  (\w+): \["[^"]+", "(#\w+)", "(#\w+)"', front, re.MULTILINE)
+    }
+    assert set(in_prompt) == set(blueprints._GRAMMAR)
+    assert in_front == in_prompt
+    for kind, style in fake_llm._CLASSDEFS.items():
+        assert style.startswith(in_prompt[kind]), kind
 
 
 @pytest.mark.parametrize(

@@ -11,7 +11,7 @@ Agent FDE (Forward Deployed Engineer) est une application web auto-hébergée. E
 - Questions à choix pendant l'entretien (boutons, cases, curseur, oui/non, « Autre… ») pour écrire le moins possible.
 - Construction suivie en direct : bandeau de progression (temps écoulé, étape, fichiers écrits, pourcentage estimé selon le niveau), alerte en cas d'inactivité ou de connexion perdue.
 - Atelier latéral : l'arborescence du dossier se remplit pendant la construction, le fichier en cours s'écrit sous vos yeux (Markdown mis en forme, schémas dessinés une fois le fichier fini), et le curseur animé de l'agent suit le texte.
-- Dossier contrôlé par un validateur (règles V1 à V23 : structure, sécurité du compose, permissions de l'agent généré, grammaire des diagrammes, exécution de contenu non fiable, sections de conception du système), modifiable ensuite.
+- Dossier contrôlé par un validateur (règles V1 à V25 : structure, sécurité du compose, permissions de l'agent généré, grammaire des diagrammes, exécution de contenu non fiable, sections de conception du système, contrôle de sortie), modifiable ensuite.
 - FastAPI (un seul worker Uvicorn), front sans étape de build, Docker et Caddy, modèles Anthropic.
 
 ## Captures d'écran
@@ -155,7 +155,7 @@ Le coût d'une construction est borné par `MAX_BUILD_TOKENS_TOTAL` et `MAX_BUIL
 - L'estimation de coût est simplifiée : un seul jeu de tarifs, appliqué à tous les modèles.
 - Non vérifié à ce jour : le déploiement sur un VPS avec un nom de domaine (HTTPS) (voir [PROGRESS.md](PROGRESS.md)).
 - Tours sans texte autour des questions à choix (dernière évaluation d'entretien en échec sur l'expérience) : corrigés par un garde-fou dans le code et une règle du prompt de découverte, pas encore remesurés sur un vrai entretien.
-- Règles V14 à V23 du validateur (V17 mesurée une fois en `poc`), sections de conception du système et estimation de progression : couvertes par les tests, pas encore mesurées sur une construction réelle.
+- Règles V14 à V25 du validateur (V17 mesurée une fois en `poc`), sections de conception du système et estimation de progression : couvertes par les tests, pas encore mesurées sur une construction réelle.
 
 ## Développement
 
