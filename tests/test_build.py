@@ -6,7 +6,7 @@ from pathlib import Path
 import anthropic
 import pytest
 
-from app import blueprints, build, config, llm, prompts, storage, tools
+from app import blueprints, build, config, discovery, llm, prompts, review, storage, tools
 from app.fake_llm import FakeClient, FakeUsage, demo_dossier_files, msg, text, tool
 
 BRIEF = json.loads((Path(__file__).parents[1] / "specs/examples/brief-poc.json").read_text(encoding="utf-8"))
@@ -45,7 +45,7 @@ def finalize():
 
 def full_script():
     blocks = writes()
-    return [msg(*blocks[:3]), msg(*blocks[3:6]), msg(*blocks[6:]), msg(finalize())]
+    return [msg(*blocks[:3]), msg(*blocks[3:6]), msg(*blocks[6:]), msg(finalize()), CLEAN_REVIEW]
 
 
 async def run(script, session=None, instruction=None):
@@ -71,7 +71,7 @@ async def test_full_build():
     assert s["summary"] == SUMMARY
     assert s["chat_log"][-1] == {"role": "assistant", "text": build.end_message(SUMMARY)}
     assert event_texts(s, "done") == ["Dossier validé"]
-    assert s["build_tokens"] == 4 * 150
+    assert s["build_tokens"] == 5 * 150  # 4 tours et la revue
     assert s["prompt_versions"]["build"] == prompts.version("build-system")
     assert_alternates(s["build_messages"])
     call = client.calls[0]
@@ -97,7 +97,7 @@ def test_end_message():
 
 
 async def test_finalize_too_early():
-    _, s = await run([msg(finalize()), msg(*writes()), msg(finalize())])
+    _, s = await run([msg(finalize()), msg(*writes()), msg(finalize()), CLEAN_REVIEW])
     result = s["build_messages"][2]["content"][0]
     assert result["is_error"] is True and "README.md" in result["content"]
     assert event_texts(s, "note")[0].startswith("Validation refusée")
@@ -106,13 +106,13 @@ async def test_finalize_too_early():
 
 async def test_empty_reply_cut_by_max_tokens_says_why():
     """Cas vu en direct : 16 000 tokens, aucun bloc rendu ; « Continue » ne suffisait pas."""
-    client, s = await run([msg(stop_reason="max_tokens"), msg(*writes(), finalize())])
+    client, s = await run([msg(stop_reason="max_tokens"), msg(*writes(), finalize()), CLEAN_REVIEW])
     assert client.calls[1]["messages"][-1]["content"][0]["text"] == build.TRUNCATED_NOTE
     assert s["phase"] == "done"
 
 
 async def test_message_without_tool():
-    client, s = await run([msg(text("Je\nréfléchis")), msg(*writes(), finalize())])
+    client, s = await run([msg(text("Je\nréfléchis")), msg(*writes(), finalize()), CLEAN_REVIEW])
     assert client.calls[1]["messages"][-1]["content"][0]["text"] == build.CONTINUE_NOTE
     assert event_texts(s, "note") == ["Je réfléchis"]
     assert s["phase"] == "done"
@@ -125,6 +125,7 @@ async def test_truncated_write():
         msg(kept, cut, stop_reason="max_tokens"),
         msg(tool("write_file", {"path": "seul.md"}), stop_reason="max_tokens"),
         msg(*writes(), finalize()),
+        CLEAN_REVIEW,
     ]
     client, s = await run(script)
     after_results = s["build_messages"][2]["content"]
@@ -173,16 +174,16 @@ async def test_resume_after_cut():
         {"role": "assistant", "content": [{"type": "tool_use", "id": "orphan", "name": "x", "input": {}}]},
     ]
     storage.save(session)
-    client, s = await run([msg(*writes(), finalize())], session)
+    client, s = await run([msg(*writes(), finalize()), CLEAN_REVIEW], session)
     assert [m["role"] for m in client.calls[0]["messages"]] == ["user"]
     assert "orphan" not in json.dumps(s["build_messages"])
-    assert (s["phase"], s["error"], s["build_tokens"]) == ("done", None, 150)
+    assert (s["phase"], s["error"], s["build_tokens"]) == ("done", None, 2 * 150)
 
 
 async def test_modification():
     _, done = await run(full_script())
     size = len(done["build_messages"])
-    client, s = await run([msg(finalize())], done, "Ajoute un canal")
+    client, s = await run([msg(finalize()), CLEAN_REVIEW], done, "Ajoute un canal")
     sent = client.calls[0]["messages"]
     assert len(sent) == size
     assert sent[-1]["content"][0]["type"] == "tool_result"
@@ -220,7 +221,7 @@ async def test_relaunch_with_existing_files():
     session = new_building_session()
     tools.execute(session, "write_file", {"path": "ancien.md", "content": "abc"})
     storage.save(session)
-    client, _ = await run([msg(*writes(), finalize())], session)
+    client, _ = await run([msg(*writes(), finalize()), CLEAN_REVIEW], session)
     first = client.calls[0]["messages"][0]["content"][0]["text"]
     assert "Un dossier existe déjà" in first and "ancien.md  3" in first
     assert "Construis maintenant" not in first
@@ -254,7 +255,7 @@ class BlockingClient(FakeClient):
 async def test_queue(monkeypatch):
     monkeypatch.setattr(config, "MAX_CONCURRENT_BUILDS", 1)
     first, second = new_building_session(), new_building_session()
-    client = BlockingClient([msg(*writes(), finalize()), msg(*writes(), finalize())])
+    client = BlockingClient([msg(*writes(), finalize()), CLEAN_REVIEW] * 2)
     llm.set_client(client)
     build.start(first["id"])
     build.start(second["id"])
@@ -357,11 +358,9 @@ async def test_review_blocking_finding_then_fix_then_done():
     assert client.calls[1]["tools"][0]["name"] == "report_review"
     assert_alternates(s["build_messages"])
     feedback = s["build_messages"][2]["content"]
-    assert (
-        feedback[0]["type"] == "tool_result" and "revue de sécurité a refusé" in feedback[-1]["text"].lower()
-    )
+    assert feedback[0]["type"] == "tool_result" and "la revue a refusé" in feedback[-1]["text"].lower()
     assert "relais d'authentification" in feedback[-1]["text"]
-    assert "Revue de sécurité…" in event_texts(s, "build")
+    assert "Relecture critique…" in event_texts(s, "build")
     assert "docs/revue-adverse.md" in [f["path"] for f in s["files"]]
     report = (storage.out_dir(s["id"]) / "docs/revue-adverse.md").read_text(encoding="utf-8")
     assert "Tour 1" in report and "Tour 2" in report and "bloquants subsistent" not in report
@@ -377,9 +376,47 @@ async def test_review_disabled_keeps_behaviour(monkeypatch):
     assert "docs/revue-adverse.md" not in [f["path"] for f in s["files"]]
 
 
-async def test_review_skipped_for_poc():
-    client, s = await run(full_script())
+@pytest.mark.parametrize("level", discovery.LEVELS)
+async def test_review_reads_brief_and_dossier_at_every_level(level):
+    session = new_building_session()
+    session["level"] = level
+    storage.save(session)
+    files = {p: c for p, c in demo_dossier_files(level).items() if p != tools.SERVER_MANAGED}
+    writes_ = [tool("write_file", {"path": p, "content": c}) for p, c in files.items()]
+    client, s = await run([msg(*writes_, finalize()), CLEAN_REVIEW], session)
+    assert s["phase"] == "done" and len(client.calls) == 2
+    sent = client.calls[1]["messages"][0]["content"][0]["text"]
+    assert sent.startswith(f"Niveau : {level}\n")
+    assert BRIEF["cas_exemples"][0]["comportement_attendu"] in sent
+    assert "=== app/agent.py ===" in sent and "Aucun constat" in review_report(s)
+
+
+async def test_review_business_finding_is_sent_back_and_reported():
+    missed = dict(
+        BLOCKER,
+        perspective="metier",
+        point=12,
+        file="app/guardrails.py",
+        description="Une nouveauté détectée peut être passée sous silence.",
+        fix="Refuser « rien de nouveau » quand le code a détecté une nouveauté.",
+    )
+    blocked = msg(tool("report_review", {"findings": [missed]}))
+    client, s = await run([msg(*writes(), finalize()), blocked, msg(finalize()), CLEAN_REVIEW])
     assert s["phase"] == "done" and len(client.calls) == 4
+    assert "(point 12, metier) [app/guardrails.py]" in s["build_messages"][2]["content"][-1]["text"]
+    assert "**blocking** · metier · point 12" in review_report(s)
+
+
+def test_review_grid_matches_tool_and_prompt():
+    [schema] = prompts.tools("review")
+    fields = schema["input_schema"]["properties"]["findings"]["items"]["properties"]
+    assert tuple(fields["perspective"]["enum"]) == review.PERSPECTIVES
+    assert fields["point"]["maximum"] == review.MAX_POINT
+    prompt = prompts.load("review-adversarial")
+    grid = prompt[prompt.index("## Grille") : prompt.index("## Règles")]
+    points = [int(line.split(".")[0]) for line in grid.splitlines() if line[:1].isdigit()]
+    assert points == list(range(1, review.MAX_POINT + 1))
+    assert all(f"`{name}`" in prompt for name in review.PERSPECTIVES)
 
 
 async def test_review_rounds_are_capped(monkeypatch):

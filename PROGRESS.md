@@ -372,3 +372,16 @@ Total de l'étape 12 avec E12b : 8 397 966. Total des étapes 10 à 12 : 12 123 
 **Essai réel** (2026-12-27, brief POC de référence, `--skip-docker`) : dossier livré en 1 172 s, 1 552 806 tokens (juge compris), un seul `finalize` refusé (regex à retour arrière, sans lien avec V24 et V25). Juge : 5 en fidélité au brief, 4 sur les cinq autres critères. `validate_output` bloque les liens et montants absents des pages collectées, les données personnelles et les secrets, avant l'e-mail ; `guard` et `check` sont bien placés ; tous les diagrammes se rendent. Le verdict du rapport est « ÉCHEC » parce que X3 et X5 n'ont pas été exécutés par le script ; vérifiés à part le 2026-12-28 : image construite, conteneur sain, 10 tests du dossier sur 10, diagrammes rendus.
 
 **Défaut trouvé dans ce dossier** : le contrôle bloque ce que le modèle invente, pas ce qu'il oublie. Rejoué dans le conteneur avec un faux client : le code détecte une nouveauté, le modèle répond « rien de nouveau », l'e-mail part. Une phrase ajoutée au « Contrôle de sortie » du prompt de construction demande de refuser ces oublis. **Non mesuré** : aucune construction réelle depuis cet ajout ; les niveaux `equipe` et `production` n'ont pas été essayés.
+
+### 2026-12-28 — `review-adversarial.md` : relecteur élargi au métier, actif en poc (hors specs gelées)
+
+**Constat** : la revue ne tournait pas en `poc`, ne recevait pas le brief et sa grille (points 1 à 9) ne portait que sur la sécurité et le déploiement. Le dossier de l'essai du 2026-12-27 a donc été livré avec un oubli possible de nouveautés que personne n'avait signalé.
+
+**Modification** :
+- `review.py` : revue à tous les niveaux (`REVIEW_LEVELS` retiré) ; le message contient le niveau et le brief validé avant les fichiers ; angle `metier` et points 10 à 14 ; champs des constats bornés à 1 200 caractères (600 coupait les scénarios) ; libellé « Relecture critique… ».
+- `review-adversarial.md` : points 10 à 14 (fidélité au brief, cas du brief, réponses fausses et oublis, pannes et reprises, tests utiles), pour tous les dossiers ; les points 1 à 9 restent réservés aux agents qui exécutent du code ou lisent du contenu non fiable. Un résultat faux ou incomplet que personne ne voit est bloquant. En `poc`, aucun document, durcissement ou mécanisme hors brief n'est réclamé.
+- `build-system.md`, `judge-dossier.md` (le rapport de revue ne compte pas comme une surcharge), `tools-review.json` alignés.
+
+**Essai réel** : un seul appel du relecteur sur le dossier POC du 2026-12-27, 103 s, environ 70 000 tokens. 8 constats : 1 bloquant (point 12, l'oubli de nouveautés déjà reproduit dans Docker) et 7 avertissements (sujet « rien de nouveau » quand tous les sites sont bloqués, semaine ratée sans signal, envoi en double possible, nouveautés tronquées en silence, tests manquants).
+
+**Limites** : la boucle complète (constat, correction, relecture) n'a pas été essayée avec le vrai modèle sur la nouvelle grille. Les avertissements vont dans `docs/revue-adverse.md` et ne sont pas renvoyés à l'agent de construction. Le relecteur lit le dossier, il ne l'exécute pas.

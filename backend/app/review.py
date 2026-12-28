@@ -1,5 +1,6 @@
 """Revue adverse du dossier : un second appel modèle relit le dossier avant livraison."""
 
+import json
 import logging
 from typing import Any
 
@@ -9,12 +10,13 @@ from app.logging_setup import log
 logger = logging.getLogger(__name__)
 
 REPORT_PATH = "docs/revue-adverse.md"
-REVIEW_LEVELS = ("equipe", "production")
+PERSPECTIVES = ("attaquant", "utilisateur", "metier")
+MAX_POINT = 14
 MAX_FILE_CHARS = 20_000
 MAX_TOTAL_CHARS = 400_000
 MAX_FINDINGS = 12
-MAX_FIELD_CHARS = 600
-REVIEW_LABEL = "Revue de sécurité…"
+MAX_FIELD_CHARS = 1_200
+REVIEW_LABEL = "Relecture critique…"
 REVIEW_ATTEMPTS = 2
 NOT_CONCLUDED = "La revue n'a pas abouti (réponse inexploitable du modèle) : dossier non relu."
 NO_BUDGET = "La revue n'a pas eu lieu faute de budget de tokens : dossier non relu."
@@ -27,9 +29,9 @@ FIX_UNFINISHED = (
 _OFF = {"0", "off", "false", "non", "no", "desactive"}
 
 
-def enabled(level: str) -> bool:
-    """Revue active pour ce niveau ? (variable ADVERSARIAL_REVIEW, activée par défaut)"""
-    return level in REVIEW_LEVELS and config.ADVERSARIAL_REVIEW.strip().lower() not in _OFF
+def enabled() -> bool:
+    """Revue active ? (variable ADVERSARIAL_REVIEW, activée par défaut, à tous les niveaux)"""
+    return config.ADVERSARIAL_REVIEW.strip().lower() not in _OFF
 
 
 def render_dossier(session: dict) -> str:
@@ -48,6 +50,16 @@ def render_dossier(session: dict) -> str:
         total += len(text)
         parts.append(f"=== {path} ===\n{text}")
     return "\n\n".join(parts)
+
+
+def request_message(session: dict) -> str:
+    """Niveau, brief validé et fichiers du dossier."""
+    brief = json.dumps(session["brief"], ensure_ascii=False, indent=2)
+    return (
+        f"Niveau : {session['level']}\n\n"
+        f"=== Brief validé par le client ===\n{brief}\n\n"
+        f"=== Dossier à relire ===\n{render_dossier(session)}"
+    )
 
 
 def _clean(value: Any, limit: int = MAX_FIELD_CHARS) -> str:
@@ -71,12 +83,12 @@ def parse_findings(content: list[dict]) -> list[dict] | None:
     for item in raw[:MAX_FINDINGS]:
         if not isinstance(item, dict) or not item.get("description"):
             continue
-        point = item.get("point")
+        point, perspective = item.get("point"), item.get("perspective")
         findings.append(
             {
                 "severity": "blocking" if item.get("severity") == "blocking" else "warning",
-                "perspective": "utilisateur" if item.get("perspective") == "utilisateur" else "attaquant",
-                "point": point if isinstance(point, int) and 1 <= point <= 9 else 0,
+                "perspective": perspective if perspective in PERSPECTIVES else "attaquant",
+                "point": point if isinstance(point, int) and 1 <= point <= MAX_POINT else 0,
                 "file": _clean(item.get("file"), 200),
                 "description": _clean(item.get("description")),
                 "fix": _clean(item.get("fix")),
@@ -93,7 +105,8 @@ def render_report(rounds: list[list[dict] | None], remaining: bool, note: str = 
     lines = [
         "# Revue adverse",
         "",
-        "Relecture automatique du dossier (attaquant et utilisateur), grille des points 1 à 9.",
+        "Relecture automatique du dossier (attaquant, utilisateur et métier), "
+        f"grille des points 1 à {MAX_POINT}.",
     ]
     for number, findings in enumerate(rounds, start=1):
         lines += ["", f"## Tour {number}", ""]
@@ -134,7 +147,7 @@ async def _ask(session: dict) -> list[dict] | None:
         model=config.MODEL_BUILD,
         max_tokens=config.BUILD_MAX_TOKENS,
         system=llm.system_block(prompts.load("review-adversarial")),
-        messages=[{"role": "user", "content": [{"type": "text", "text": render_dossier(session)}]}],
+        messages=[{"role": "user", "content": [{"type": "text", "text": request_message(session)}]}],
         tools=prompts.tools("review"),
     )
     usage = final.usage
@@ -170,7 +183,7 @@ async def review(session: dict) -> list[dict] | None:
 def feedback(findings: list[dict]) -> str:
     """Message renvoyé à l'agent de construction : constats bloquants à corriger."""
     lines = [
-        "La revue de sécurité a refusé la livraison. Corrige ces points bloquants, puis rappelle finalize :",
+        "La revue a refusé la livraison. Corrige ces points bloquants, puis rappelle finalize :",
     ]
     for f in blocking(findings):
         where = f" [{f['file']}]" if f["file"] else ""

@@ -142,7 +142,7 @@ S'applique dès que l'agent généré lance du code (sous-agent de code, command
 8. **Viabilité** : un préflight vérifie sur l'état de base du dépôt cible que les commandes de vérification, le réseau et les dépendances fonctionnent, avec préréglages par pile courante (Python, Node/Next.js/Vite). Les garde-fous ne rejettent pas les changements ordinaires (lockfile) ; un test de bout en bout bénin le prouve.
 9. **Preuves** : tests d'intégration en conteneur RÉELS pour toute promesse d'isolement (pas de mock d'uid ni de Popen) dans `tests/integration/` ou `scripts/` ; `docs/` contient une analyse des menaces avec risques résiduels honnêtes (jamais « aucun secret lisible » sans preuve). Le validateur vérifie V18 à V22.
 
-Pour `equipe` et `production`, une revue adverse relit le dossier après `finalize` ; corrige les constats bloquants qu'elle te renvoie, puis rappelle `finalize`.
+À tous les niveaux, une revue adverse relit le dossier après `finalize` et le compare au brief : sécurité, déploiement, cas oubliés, réponses fausses, pannes. Corrige les constats bloquants qu'elle te renvoie, puis rappelle `finalize`.
 
 ## Plan du dossier
 

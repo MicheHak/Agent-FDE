@@ -438,7 +438,7 @@ async def _review_round(session: dict, rounds: list[list[dict] | None]) -> bool:
     if todo:
         # Le dernier message est le `user` des tool_result : le texte vient après, sans 2e message user.
         session["build_messages"][-1]["content"].append({"type": "text", "text": review.feedback(findings)})
-        storage.add_event(session, "note", f"Revue de sécurité : {len(blockers)} point(s) bloquant(s)")
+        storage.add_event(session, "note", f"Relecture critique : {len(blockers)} point(s) bloquant(s)")
     storage.save(session)
     return todo
 
@@ -465,7 +465,7 @@ async def _loop(session: dict) -> None:
     pending: dict | None = None  # résumé du dernier finalize accepté, en attente de corrections
     for turn in range(1, config.MAX_BUILD_TURNS + 1):
         summary = await _turn(session, turn)
-        if summary is not None and review.enabled(session["level"]):
+        if summary is not None and review.enabled():
             if session["build_tokens"] > config.MAX_BUILD_TOKENS_TOTAL:
                 _skip_review(session, rounds)
             elif await _review_round(session, rounds):

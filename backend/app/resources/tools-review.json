@@ -12,8 +12,8 @@
             "type": "object",
             "properties": {
               "severity": {"type": "string", "enum": ["blocking", "warning"]},
-              "perspective": {"type": "string", "enum": ["attaquant", "utilisateur"]},
-              "point": {"type": "integer", "minimum": 1, "maximum": 9},
+              "perspective": {"type": "string", "enum": ["attaquant", "utilisateur", "metier"]},
+              "point": {"type": "integer", "minimum": 1, "maximum": 14},
               "file": {"type": "string"},
               "description": {"type": "string"},
               "fix": {"type": "string"}

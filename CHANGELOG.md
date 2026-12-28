@@ -18,6 +18,7 @@
 - Conception du système dans `docs/03-architecture.md` : modèle de données, interfaces et décisions à tous les niveaux ; exigences non fonctionnelles et pannes en `equipe` ; dimensionnement en `production`. Validateur : règle V23 (titres de ces sections présents selon le niveau).
 - Contrôle de sortie obligatoire dans l'agent généré : `validate_output` (`app/guardrails.py`) vérifie par du code chaque réponse avant qu'elle parte, et les paramètres d'un outil qui envoie ou écrit à l'extérieur avant son exécution ; il refuse aussi les oublis (élément détecté par le code mais absent de la réponse) ; en cas d'échec, une nouvelle tentative puis `output_rejected`. Validateur : règle V24 (fonction définie dans `app/guardrails.py` et utilisée par un autre fichier de `app/`).
 - Schéma d'architecture : le garde-fou d'entrée (entonnoir rouge, `guard`) et le contrôle de sortie (trapèze vert, `check`) y sont dessinés là où ils agissent ; deux styles ajoutés à la grammaire et à la légende de l'aperçu. Validateur : règle V25 (les deux formes présentes dans `docs/03-architecture.md`, hors zooms).
+- Revue adverse élargie et active à tous les niveaux, POC et modifications comprises : le relecteur reçoit le brief validé et cherche aussi, du côté métier, les actions non codées, les cas du brief mal traités, les réponses fausses ou incomplètes, les pannes mal gérées et les tests qui ne prouvent rien (grille de 9 à 14 points). Chaque construction POC coûte au moins un appel de plus ; `ADVERSARIAL_REVIEW=off` la désactive.
 
 ### Corrigé
 
