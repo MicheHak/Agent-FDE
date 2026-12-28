@@ -377,6 +377,9 @@ ZOOM_DOC = """# Processus
 flowchart LR
   S(["Demande"]):::start ==> AG{{"Préparer"}}:::agent ==> V{"Valider"}:::approval
   AG -.-> DB[("Historique")]:::db
+  G@{ shape: trap-t, label: "Filtrer" }
+  C@{ shape: trap-b, label: "Contrôler" }
+  G:::guard --> AG --> C:::check
 ```
 
 **Légende** : texte écrit par le modèle.
@@ -412,7 +415,7 @@ def test_diagram_legend_and_zoom(browser, tmp_path, monkeypatch):
         expect(node).to_have_count(1, timeout=15_000)
         legend = body.locator(".diagram-block > .diagram-legend")
         labels = ("Début", "Action de l'agent IA", "Validation humaine", "Base de données")
-        labels += ("Cliquer pour le détail",)
+        labels += ("Garde-fou d'entrée", "Contrôle de sortie", "Cliquer pour le détail")
         for label in labels:
             expect(legend).to_contain_text(label)
         expect(body).not_to_contain_text("texte écrit par le modèle")

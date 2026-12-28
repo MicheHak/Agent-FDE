@@ -161,6 +161,8 @@ _CLASSDEFS = {
     "db": "fill:#e3f5ef,stroke:#0f766e,stroke-width:1.5px,color:#111",
     "ext": "fill:#e9ecf1,stroke:#1e293b,stroke-width:1.5px,color:#111",
     "io": "fill:#e6f4fc,stroke:#0284c7,stroke-width:1.5px,color:#111",
+    "guard": "fill:#ffe4e6,stroke:#be123c,stroke-width:1.5px,color:#111",
+    "check": "fill:#eef7d2,stroke:#4d7c0f,stroke-width:1.5px,color:#111",
 }
 
 
@@ -219,15 +221,23 @@ _ARCHITECTURE = (
 flowchart TD
   U("Utilisateur"):::human ==> API["API FastAPI"]:::service
   subgraph APP["Conteneur Docker"]
-    API ==> AG{{"Boucle d'agent"}}:::agent
+    G@{ shape: trap-t, label: "Filtrer l'entrée" }
+    G:::guard
+    C@{ shape: trap-b, label: "Contrôler la réponse" }
+    C:::check
+    API ==> G ==> AG{{"Boucle d'agent"}}:::agent
+    AG ==> C
     AG --> DB[("SQLite")]:::db
   end
-  AG == "prompt" ==> CL[["API Claude"]]:::ext
+  AG -- "prompt" --> CL[["API Claude"]]:::ext
+  C == "conforme" ==> R(["Réponse rendue"]):::finish
+  C -- "rejetée" --> AG
 """
-    + _styles("human", "service", "agent", "db", "ext")
+    + _styles("human", "service", "guard", "agent", "check", "db", "ext", "finish")
     + """```
 
-**Légende** : hexagone violet = agent ; cylindre = base ; double bord = système externe.
+**Légende** : hexagone violet = agent ; entonnoir rouge = garde-fou d'entrée ; trapèze vert = contrôle de
+sortie ; cylindre = base ; double bord = système externe ; trait épais = chemin principal.
 
 ```mermaid
 sequenceDiagram
@@ -273,7 +283,34 @@ sequenceDiagram
 """
 )
 
+_GUARDRAILS = '''"""Garde-fous de démonstration."""
+
+MAX_CHARS = 20_000
+
+
+def validate_output(text: str) -> list[str]:
+    """Problèmes de la réponse ; liste vide si elle peut partir."""
+    if not text.strip():
+        return ["réponse vide"]
+    return ["réponse trop longue"] if len(text) > MAX_CHARS else []
+'''
+
+_AGENT = '''"""Agent de démonstration."""
+
+from app.guardrails import validate_output
+
+
+def deliver(text: str) -> dict:
+    """Rend la réponse, ou la bloque si le contrôle de sortie échoue."""
+    problems = validate_output(text)
+    if problems:
+        return {"status": "output_rejected", "problems": problems}
+    return {"status": "done", "output": text}
+'''
+
 _FIXED = {
+    "app/guardrails.py": _GUARDRAILS,
+    "app/agent.py": _AGENT,
     "README.md": "# Démonstration\n\n```bash\ndocker compose up -d\n```\n",
     "docs/02-process-mapping.md": _PROCESS,
     "docs/03-architecture.md": _ARCHITECTURE,

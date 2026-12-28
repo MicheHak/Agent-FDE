@@ -24,7 +24,7 @@
         },
         {
           "path": "docs/03-architecture.md",
-          "description": "Schéma d'architecture (flowchart TD, grammaire de la section « Diagrammes », légende), diagramme de séquence, choix du modèle, tableau des outils (entrée, sortie, risque, validation humaine), mémoire, humain dans la boucle, permissions, gestion des erreurs, conception du système (section « Conception du système » : modèle de données, interfaces, décisions, puis exigences non fonctionnelles, dimensionnement et pannes selon le niveau)."
+          "description": "Schéma d'architecture (flowchart TD, grammaire de la section « Diagrammes », garde-fou d'entrée et contrôle de sortie visibles, légende), diagramme de séquence, choix du modèle, tableau des outils (entrée, sortie, risque, validation humaine), mémoire, humain dans la boucle, permissions, gestion des erreurs, conception du système (section « Conception du système » : modèle de données, interfaces, décisions, puis exigences non fonctionnelles, dimensionnement et pannes selon le niveau)."
         },
         {
           "path": "docs/04-evaluations.md",
@@ -32,7 +32,7 @@
         },
         {
           "path": "docs/05-garde-fous.md",
-          "description": "Entrées, outils, validation humaine, limites, injection de prompt, données personnelles."
+          "description": "Entrées, contrôle de sortie, outils, validation humaine, limites, injection de prompt, données personnelles."
         },
         {
           "path": "docs/06-observabilite.md",
@@ -56,7 +56,7 @@
         },
         {
           "path": "app/agent.py",
-          "description": "Boucle d'agent avec tool use, limites de tours et de tokens, journal d'audit."
+          "description": "Boucle d'agent avec tool use, limites de tours et de tokens, contrôle de sortie avant de rendre la réponse, journal d'audit."
         },
         {
           "path": "app/tools.py",
@@ -64,7 +64,7 @@
         },
         {
           "path": "app/guardrails.py",
-          "description": "Garde-fous : entrées, contenus externes comme données, liste blanche, pending_approval, masquage PII, limites."
+          "description": "Garde-fous : entrées, contrôle de sortie (validate_output), contenus externes comme données, liste blanche, pending_approval, masquage PII, limites."
         },
         {
           "path": "app/logging_config.py",
@@ -133,7 +133,7 @@
         },
         {
           "path": "tests/test_guardrails.py",
-          "description": "Tests unitaires des garde-fous."
+          "description": "Tests unitaires des garde-fous, dont une réponse fautive bloquée par le contrôle de sortie."
         },
         {
           "path": "tests/test_tools.py",

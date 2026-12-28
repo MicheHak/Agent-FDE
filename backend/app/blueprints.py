@@ -350,7 +350,7 @@ def _v13_mermaid(files: Files, level: str) -> list[str]:
 _STYLED_DOCS = (PROCESS_DOC, ARCHI_DOC)
 _GRAMMAR = (
     *("start", "finish", "human", "agent", "service", "decision"),
-    *("approval", "db", "doc", "ext", "io", "wait"),
+    *("approval", "db", "doc", "ext", "io", "wait", "guard", "check"),
 )
 _STYLE_USE = re.compile(r":::\s*([A-Za-z_][\w-]*)")
 _CLASS_LINE = re.compile(r"^\s*class\s+[\w,\s]+?\s+([A-Za-z_][\w-]*)\s*;?\s*$")
@@ -372,10 +372,14 @@ def _zoom_target(block: list[str]) -> str | None:
     return next((m.group(1) for line in block if (m := _ZOOM.match(line))), None)
 
 
+def _used_styles(lines: list[str]) -> set[str]:
+    used = {m for line in lines for m in _STYLE_USE.findall(line)}
+    return used | {m.group(1) for line in lines if (m := _CLASS_LINE.match(line))}
+
+
 def _style_problems(block: list[str], after: list[str]) -> list[str]:
     lines = _code_lines(block)
-    used = {m for line in lines for m in _STYLE_USE.findall(line)}
-    used |= {m.group(1) for line in lines if (m := _CLASS_LINE.match(line))}
+    used = _used_styles(lines)
     if not used:
         return ["aucune forme de la grammaire (:::agent, :::db…)"]
     defined = {name for line in lines if (m := _CLASS_DEF.match(line)) for name in m.group(1).split(",")}
@@ -444,6 +448,73 @@ def _v23_system_design(files: Files, level: str) -> list[str]:
         return []
     names = ", ".join(f"« {name} »" for name in dict.fromkeys(missing))
     return [f"{ARCHI_DOC} : section de conception manquante ({names}), voir « Conception du système »"]
+
+
+GUARDRAILS = "app/guardrails.py"
+OUTPUT_CHECK = "validate_output"
+
+
+def _defines_output_check(tree: ast.Module) -> bool:
+    return any(
+        isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name == OUTPUT_CHECK
+        for node in ast.walk(tree)
+    )
+
+
+def _uses_output_check(tree: ast.Module) -> bool:
+    """Appel direct, ou fonction passée en argument, sous son nom ou un alias d'import."""
+    nodes = list(ast.walk(tree))
+    names = {OUTPUT_CHECK} | {
+        alias.asname
+        for node in nodes
+        if isinstance(node, ast.ImportFrom)
+        for alias in node.names
+        if alias.name == OUTPUT_CHECK and alias.asname
+    }
+    return any(
+        (isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id in names)
+        or (isinstance(node, ast.Attribute) and node.attr == OUTPUT_CHECK)
+        for node in nodes
+    )
+
+
+def _v24_output_check(files: Files, level: str) -> list[str]:
+    """Contrôle de sortie défini dans les garde-fous et utilisé ailleurs dans app/."""
+    unreadable = any(t is None for p, t in files.items() if p.startswith("app/") and p.endswith(".py"))
+    if GUARDRAILS not in files or unreadable:
+        return []
+    try:
+        trees = {p: ast.parse(t) for p, t in _readable(files, ".py") if p.startswith("app/")}
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return []  # déjà signalé par V8 ; l'appel peut se trouver dans le fichier illisible
+    if not _defines_output_check(trees.pop(GUARDRAILS)):
+        return [
+            f"{GUARDRAILS} doit définir la fonction `{OUTPUT_CHECK}` (def) : "
+            "contrôle de la réponse de l'agent avant qu'elle parte"
+        ]
+    if not any(_uses_output_check(tree) for tree in trees.values()):
+        return [
+            f"`{OUTPUT_CHECK}` ({GUARDRAILS}) n'est utilisée par aucun autre fichier de app/ : appelle-la "
+            "directement dans le fichier qui reçoit la réponse du modèle (par ex. app/agent.py), "
+            "avant qu'elle parte"
+        ]
+    return []
+
+
+def _v25_controls_in_diagram(files: Files, level: str) -> list[str]:
+    """Présence des deux contrôles ; leur position dans le parcours n'est pas vérifiée."""
+    text = files.get(ARCHI_DOC)
+    if text is None:
+        return []
+    used: set[str] = set()
+    for block in _mermaid_blocks(text):
+        if _is_flowchart(block) and _zoom_target(block) is None:
+            used |= _used_styles(_code_lines(block))
+    return [
+        f"{ARCHI_DOC} : le schéma d'architecture ne montre pas le {name} (:::{style}, hors zooms)"
+        for style, name in (("guard", "garde-fou d'entrée"), ("check", "contrôle de sortie"))
+        if style not in used
+    ]
 
 
 _HARDENED_LEVELS = ("equipe", "production")
@@ -624,6 +695,8 @@ _RULES = (
     untrusted_rules.v21_isolation_proofs,
     untrusted_rules.v22_redos,
     _v23_system_design,
+    _v24_output_check,
+    _v25_controls_in_diagram,
 )
 
 

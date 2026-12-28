@@ -448,6 +448,8 @@ const DIAGRAM_KINDS = {
   ext: ["Système externe", "#e9ecf1", "#1e293b", "ext"],
   io: ["Entrée / sortie", "#e6f4fc", "#0284c7", "io"],
   wait: ["Attente / délai", "#f4f4f5", "#71717a", "delay"],
+  guard: ["Garde-fou d'entrée", "#ffe4e6", "#be123c", "funnel"],
+  check: ["Contrôle de sortie", "#eef7d2", "#4d7c0f", "trapezoid"],
 };
 const DIAGRAM_LINKS = [
   ["thick", /==/, "Chemin principal"],
@@ -496,6 +498,8 @@ function kindGlyph(kind) {
     ext: `<rect x="2" y="3" width="30" height="16" ${a}/><path d="M6 3v16M28 3v16" stroke="${stroke}" stroke-width="1.6"/>`,
     io: `<polygon points="7,3 32,3 27,19 2,19" ${a}/>`,
     delay: `<path d="M2 3h20a8 8 0 0 1 0 16H2z" ${a}/>`,
+    funnel: `<polygon points="2,3 32,3 26,19 8,19" ${a}/>`,
+    trapezoid: `<polygon points="8,3 26,3 32,19 2,19" ${a}/>`,
   }[shape]);
 }
 

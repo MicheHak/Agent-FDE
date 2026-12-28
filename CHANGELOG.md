@@ -16,6 +16,8 @@
 - Validateur : règle V17 (dans `docs/02-process-mapping.md` et `docs/03-architecture.md`, chaque flowchart utilise les styles de la grammaire, définit leurs couleurs et est suivi d'une légende ; dans tous les `.md`, chaque zoom est un flowchart qui vise une forme du schéma précédent).
 - Prompt de construction : section « Niveau poc » (aucun document hors plan, documents courts, observabilité réduite sans Langfuse ni OpenTelemetry, aucun mécanisme non demandé) ; le juge des évals de dossier ne compte plus le socle imposé à tous les niveaux comme une surcharge.
 - Conception du système dans `docs/03-architecture.md` : modèle de données, interfaces et décisions à tous les niveaux ; exigences non fonctionnelles et pannes en `equipe` ; dimensionnement en `production`. Validateur : règle V23 (titres de ces sections présents selon le niveau).
+- Contrôle de sortie obligatoire dans l'agent généré : `validate_output` (`app/guardrails.py`) vérifie par du code chaque réponse avant qu'elle parte, et les paramètres d'un outil qui envoie ou écrit à l'extérieur avant son exécution ; il refuse aussi les oublis (élément détecté par le code mais absent de la réponse) ; en cas d'échec, une nouvelle tentative puis `output_rejected`. Validateur : règle V24 (fonction définie dans `app/guardrails.py` et utilisée par un autre fichier de `app/`).
+- Schéma d'architecture : le garde-fou d'entrée (entonnoir rouge, `guard`) et le contrôle de sortie (trapèze vert, `check`) y sont dessinés là où ils agissent ; deux styles ajoutés à la grammaire et à la légende de l'aperçu. Validateur : règle V25 (les deux formes présentes dans `docs/03-architecture.md`, hors zooms).
 
 ### Corrigé
 
