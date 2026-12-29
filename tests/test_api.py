@@ -111,7 +111,11 @@ async def test_config_fields_and_demo_mode(monkeypatch):
         assert data == {
             "version": "1.1.0",
             "auth_required": False,
-            "models": {"discovery": config.MODEL_DISCOVERY, "build": config.MODEL_BUILD},
+            "models": {
+                "discovery": config.MODEL_DISCOVERY,
+                "build": config.MODEL_BUILD,
+                "review": config.MODEL_REVIEW,
+            },
             "models_ok": None,
             "retention_days": 0,
             "demo_mode": False,

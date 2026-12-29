@@ -149,7 +149,7 @@ def write_report(
 async def _ask(session: dict) -> list[dict] | None:
     """Un appel de revue ; les tokens comptent dans le budget de la construction."""
     final = await llm.stream_message(
-        model=config.MODEL_BUILD,
+        model=config.MODEL_REVIEW,
         max_tokens=config.BUILD_MAX_TOKENS,
         system=llm.system_block(prompts.load("review-adversarial")),
         messages=[{"role": "user", "content": [{"type": "text", "text": request_message(session)}]}],

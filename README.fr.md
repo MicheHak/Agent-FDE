@@ -63,7 +63,8 @@ Les variables se règlent dans `.env`. Après un changement : `docker compose up
 | `ACCESS_PASSWORD` | vide | Mot de passe de l'interface ; vide = accès libre |
 | `DOMAIN` | aucune | Lu par Caddy ; `:80` pour un essai sans HTTPS |
 | `MODEL_DISCOVERY` | `claude-sonnet-5-5` | Modèle de l'entretien |
-| `MODEL_BUILD` | `claude-opus-5-5` | Modèle de construction |
+| `MODEL_BUILD` | `claude-sonnet-5-6` | Modèle qui écrit et corrige le dossier |
+| `MODEL_REVIEW` | `claude-opus-5-6` | Modèle de la relecture critique (conservation des données 30 jours exigée par Anthropic) |
 | `DISCOVERY_MAX_TOKENS` | `8000` | Sortie maximale par appel en entretien |
 | `BUILD_MAX_TOKENS` | `16000` | Sortie maximale par appel en construction |
 | `MAX_BUILD_TURNS` | `90` | Tours maximum d'une construction |
@@ -76,7 +77,7 @@ Les variables se règlent dans `.env`. Après un changement : `docker compose up
 | `COMPACT_CHARS` | `350000` | Seuil de compaction de l'historique |
 | `RETENTION_DAYS` | `0` | Purge des projets inactifs (0 = jamais) |
 | `LOG_LEVEL` | `INFO` | Niveau de log |
-| `PRICE_INPUT_PER_MTOK` | vide | Tarif d'entrée, en dollars par million de tokens |
+| `PRICE_INPUT_PER_MTOK` | vide | Tarif d'entrée, en dollars par million de tokens (un seul tarif pour les trois modèles : le coût affiché est approximatif) |
 | `PRICE_OUTPUT_PER_MTOK` | vide | Tarif de sortie |
 | `PRICE_CACHE_READ_PER_MTOK` | vide | Tarif de lecture du cache |
 | `PRICE_CACHE_WRITE_PER_MTOK` | vide | Tarif d'écriture du cache |
