@@ -75,7 +75,7 @@ async def test_full_build():
     assert s["prompt_versions"]["build"] == prompts.version("build-system")
     assert_alternates(s["build_messages"])
     call = client.calls[0]
-    assert call["model"] == config.MODEL_BUILD
+    assert [c["model"] for c in client.calls] == [config.MODEL_BUILD] * 4 + [config.MODEL_REVIEW]
     assert call["max_tokens"] == config.BUILD_MAX_TOKENS
     assert call["system"][0]["text"] == prompts.load("build-system") + "\n\n" + blueprints.render("poc")
     assert call["tools"] == prompts.tools("build")
@@ -162,7 +162,7 @@ async def test_token_budget(monkeypatch):
 async def test_client_exception():
     exc = anthropic.APIConnectionError(request=None)
     _, s = await run([exc])
-    assert (s["phase"], s["error"]) == ("error", llm.user_message(exc, "MODEL_BUILD"))
+    assert (s["phase"], s["error"]) == ("error", llm.user_message(exc, "MODEL_BUILD et MODEL_REVIEW"))
     assert event_texts(s, "error") == [s["error"]]
 
 

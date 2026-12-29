@@ -393,3 +393,11 @@ Total de l'étape 12 avec E12b : 8 397 966. Total des étapes 10 à 12 : 12 123 
 **Limites** : la fin de la boucle (dernier tour, livraison) n'a pas été vue avec le vrai modèle sur la nouvelle grille. Chaque tour peut trouver de nouveaux bloquants : un dossier peut être livré avec des points ouverts après `REVIEW_MAX_ROUNDS`. Coût : 1,55 M de tokens pour la construction du 2026-12-27 sans revue (juge compris), plus de 2,59 M ici sans être terminée. Les avertissements vont dans `docs/revue-adverse.md` et ne sont pas renvoyés à l'agent de construction. Le relecteur lit le dossier, il ne l'exécute pas.
 
 **Décision** (2026-12-28) : une seule correction demandée en `poc` (`review.max_corrections`), `REVIEW_MAX_ROUNDS` (2) en `equipe` et `production`. La correction est relue ; s'il reste des bloquants, le dossier est livré, le rapport les liste et un événement « Livré avec n point(s) bloquant(s) à traiter » le dit. Raison : le coût de l'essai ci-dessus. **Non mesuré** avec le vrai modèle.
+
+### 2026-12-29 — Modèles séparés pour l'écriture et la relecture (hors specs gelées)
+
+**Décision** (demande de l'utilisateur, pour réduire le coût) : `MODEL_BUILD` vaut `claude-sonnet-5-6` par défaut (avant : `claude-opus-5-5`) et le relecteur a son propre réglage, `MODEL_REVIEW` (`claude-opus-5-6`). L'entretien et le juge des évals restent sur `MODEL_DISCOVERY` (`claude-sonnet-5-5`).
+
+**Écart aux specs** : valeur par défaut de `MODEL_BUILD`, nouvelle variable `MODEL_REVIEW`, champ `models.review` dans `GET /api/config` et dans le manifeste, trois modèles vérifiés au démarrage au lieu de deux, message « Modèle introuvable : vérifiez MODEL_BUILD et MODEL_REVIEW. » en construction, message propre à la limite de dépenses ou au crédit épuisé du compte Anthropic (la spec 05 le rangeait dans « Erreur pendant la réponse. Réessayez. », or réessayer ne sert à rien). `specs/` n'est pas modifié.
+
+**Non mesuré** : aucune construction complète avec ces modèles ; l'économie et la qualité restent à vérifier sur un vrai POC. Un seul jeu de tarifs `PRICE_*` sert pour les trois modèles : le coût affiché est approximatif.

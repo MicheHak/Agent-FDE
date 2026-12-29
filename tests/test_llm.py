@@ -79,9 +79,15 @@ def test_cost_usd(monkeypatch):
     assert llm.cost_usd(usage) is None
 
 
-def _api_error(cls, status):
+def _api_error(cls, status, message="détail interne"):
     response = httpx.Response(status, request=httpx.Request("POST", "http://localhost"))
-    return cls("détail interne", response=response, body=None)
+    return cls(message, response=response, body=None)
+
+
+SPEND_LIMIT = (
+    "Limite de dépenses atteinte ou crédit épuisé sur le compte Anthropic : "
+    "vérifiez la facturation dans la Console Anthropic."
+)
 
 
 @pytest.mark.parametrize(
@@ -100,6 +106,27 @@ def _api_error(cls, status):
             _api_error(anthropic.APIStatusError, 529),
             "L'API Anthropic est saturée, réessayez dans un instant.",
         ),
+        (
+            _api_error(
+                anthropic.BadRequestError, 400, "You have reached your specified API usage limits. You will"
+            ),
+            SPEND_LIMIT,
+        ),
+        (
+            _api_error(
+                anthropic.BadRequestError, 400, "You have reached your specified workspace API usage limits."
+            ),
+            SPEND_LIMIT,
+        ),
+        (
+            _api_error(anthropic.RateLimitError, 429, "You have reached your API usage limits: your"),
+            SPEND_LIMIT,
+        ),
+        (
+            _api_error(anthropic.BadRequestError, 400, "Your credit balance is too low to access the"),
+            SPEND_LIMIT,
+        ),
+        (_api_error(anthropic.BadRequestError, 400), "Erreur pendant la réponse. Réessayez."),
         (_api_error(anthropic.APIStatusError, 500), "Erreur pendant la réponse. Réessayez."),
         (RuntimeError("x"), "Erreur pendant la réponse. Réessayez."),
     ],
@@ -157,7 +184,7 @@ async def test_check_models(monkeypatch, caplog):
     assert await llm.check_models() is True
 
     async def retrieve(model_id):
-        if model_id == config.MODEL_BUILD:
+        if model_id != config.MODEL_DISCOVERY:
             raise RuntimeError("secret-detail")
 
     client = FakeClient([])
@@ -165,7 +192,7 @@ async def test_check_models(monkeypatch, caplog):
     llm.set_client(client)
     with caplog.at_level(logging.WARNING):
         assert await llm.check_models() is False
-    assert [r.model for r in caplog.records] == [config.MODEL_BUILD]
+    assert [r.model for r in caplog.records] == [config.MODEL_BUILD, config.MODEL_REVIEW]
     assert "secret-detail" not in caplog.text
 
 

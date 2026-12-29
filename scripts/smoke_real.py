@@ -104,9 +104,9 @@ def checks(session: dict, calls: list[dict], chunks: list[int], errors: list[str
 
 async def run(reports_dir: Path) -> int:
     if not await llm.check_models():
-        print(f"ÉCHEC check_models : {config.MODEL_DISCOVERY} / {config.MODEL_BUILD}")
+        print(f"ÉCHEC check_models : {config.MODEL_DISCOVERY} / {config.MODEL_BUILD} / {config.MODEL_REVIEW}")
         return 2
-    print(f"OK    check_models : {config.MODEL_DISCOVERY}, {config.MODEL_BUILD}")
+    print(f"OK    check_models : {config.MODEL_DISCOVERY}, {config.MODEL_BUILD}, {config.MODEL_REVIEW}")
     reports_dir.mkdir(parents=True, exist_ok=True)
     tokens_file = reports_dir / f"smoke-{time.strftime('%Y%m%d-%H%M%S')}.tokens"
     calls: list[dict] = []

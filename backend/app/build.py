@@ -497,4 +497,6 @@ async def run_build(session_id: str, instruction: str | None = None) -> None:
         _prepare(session, instruction)
         await _loop(session)
     except Exception as exc:
-        _fail(session, llm.user_message(exc, "MODEL_BUILD"), type(exc).__name__, exc_info=True)
+        _fail(
+            session, llm.user_message(exc, "MODEL_BUILD et MODEL_REVIEW"), type(exc).__name__, exc_info=True
+        )

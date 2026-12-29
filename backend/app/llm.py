@@ -88,6 +88,12 @@ def user_message(exc: Exception, model_var: str) -> str:
         return "Clé API Anthropic invalide : vérifiez ANTHROPIC_API_KEY."
     if isinstance(exc, anthropic.NotFoundError):
         return f"Modèle introuvable : vérifiez {model_var}."
+    # L'API n'a pas de type d'erreur propre à ce cas (400 ou 429) : seul son texte le distingue.
+    if any(text in str(exc) for text in ("API usage limits", "credit balance is too low")):
+        return (
+            "Limite de dépenses atteinte ou crédit épuisé sur le compte Anthropic : "
+            "vérifiez la facturation dans la Console Anthropic."
+        )
     overloaded = isinstance(exc, anthropic.APIStatusError) and exc.status_code == 529
     if isinstance(exc, anthropic.RateLimitError) or overloaded:
         return "L'API Anthropic est saturée, réessayez dans un instant."
@@ -135,9 +141,9 @@ async def stream_message(
 
 
 async def check_models() -> bool:
-    """Vrai si les deux modèles configurés sont accessibles."""
+    """Vrai si les trois modèles configurés sont accessibles."""
     ok = True
-    for model in (config.MODEL_DISCOVERY, config.MODEL_BUILD):
+    for model in (config.MODEL_DISCOVERY, config.MODEL_BUILD, config.MODEL_REVIEW):
         try:
             await get_client().models.retrieve(model)
         except Exception as exc:

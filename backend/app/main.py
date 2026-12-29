@@ -58,7 +58,7 @@ async def _check_models(app: FastAPI) -> None:
         logger,
         "app.models_check",
         level=logging.INFO if ok else logging.ERROR,
-        model=[config.MODEL_DISCOVERY, config.MODEL_BUILD],
+        model=[config.MODEL_DISCOVERY, config.MODEL_BUILD, config.MODEL_REVIEW],
         result=ok,
     )
 
@@ -105,7 +105,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         logger,
         "app.start",
         version=__version__,
-        models=[config.MODEL_DISCOVERY, config.MODEL_BUILD],
+        models=[config.MODEL_DISCOVERY, config.MODEL_BUILD, config.MODEL_REVIEW],
         auth_enabled=bool(config.ACCESS_PASSWORD),
         demo_mode=demo_mode(),
         retention_days=config.RETENTION_DAYS,
@@ -182,6 +182,14 @@ public = APIRouter(prefix="/api")
 private = APIRouter(prefix="/api", dependencies=[Depends(require_auth)])
 
 
+def _models() -> dict:
+    return {
+        "discovery": config.MODEL_DISCOVERY,
+        "build": config.MODEL_BUILD,
+        "review": config.MODEL_REVIEW,
+    }
+
+
 @public.get("/health")
 async def health() -> dict:
     return {"status": "ok", "version": __version__}
@@ -192,7 +200,7 @@ async def get_config(request: Request) -> dict:
     return {
         "version": __version__,
         "auth_required": bool(config.ACCESS_PASSWORD),
-        "models": {"discovery": config.MODEL_DISCOVERY, "build": config.MODEL_BUILD},
+        "models": _models(),
         "models_ok": request.app.state.models_ok,
         "retention_days": config.RETENTION_DAYS,
         "demo_mode": demo_mode(),
@@ -412,7 +420,7 @@ def _manifest(session: dict, file_count: int) -> dict:
         "generated_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "project_name": session["brief"]["project_name"],
         "level": session["level"],
-        "models": {"discovery": config.MODEL_DISCOVERY, "build": config.MODEL_BUILD},
+        "models": _models(),
         "prompt_versions": session["prompt_versions"],
         "build_count": session["build_count"],
         "file_count": file_count,
